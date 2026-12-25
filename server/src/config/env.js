@@ -4,9 +4,16 @@ if (!Number.isInteger(gap) || gap < 1) throw Error("Invalid DONATION_GAP_DAYS");
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)
   throw Error("JWT_SECRET must have at least 32 characters");
 const production = process.env.NODE_ENV === "production";
-const origin = process.env.CLIENT_ORIGIN || "http://localhost:3000";
+// Vercel supplies the site's own address, so CLIENT_ORIGIN is only needed for a custom setup there.
+const vercelHost =
+  process.env.VERCEL_ENV === "production"
+    ? process.env.VERCEL_PROJECT_PRODUCTION_URL
+    : process.env.VERCEL_URL;
+const origin =
+  process.env.CLIENT_ORIGIN ||
+  (vercelHost ? "https://" + vercelHost : "http://localhost:3000");
 const port = Number(process.env.PORT || 3000);
-const trustProxy = Number(process.env.TRUST_PROXY_HOPS || 0);
+const trustProxy = Number(process.env.TRUST_PROXY_HOPS || (process.env.VERCEL ? 1 : 0));
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error("Invalid PORT");
 if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 5)
   throw Error("Invalid TRUST_PROXY_HOPS");

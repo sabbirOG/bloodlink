@@ -46,3 +46,13 @@ test("local links, assets and section fragments resolve across the public site",
     }
   }
 });
+
+test("pages hosted by Vercel keep the security headers Express sends", async () => {
+  const hosted = require("../../vercel.json").headers[0].headers;
+  const { headers } = await request(app).get("/").expect(200);
+  // Only production adds HSTS and the HTTPS upgrade rule.
+  const plain = value => value.replace(/;upgrade-insecure-requests$/, "");
+  for (const { key, value } of hosted) {
+    if (key !== "strict-transport-security") assert.equal(plain(value), headers[key], key);
+  }
+});

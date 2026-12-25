@@ -5,3 +5,9 @@ node_modules/
 *.log
 coverage/
 docs/DEMO_ACCOUNTS.md
+.vercel
+.env.*
+!.env.example
+
+.vercel
+.env*

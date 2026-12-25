@@ -75,6 +75,12 @@ Create an admin without demo data:
 
 Admin credentials come only from environment variables; an existing account is never silently promoted or overwritten. Optional ADMIN_PHONE and ADMIN_DISTRICT customize the admin contact information. Demo seeding is disabled in production.
 
+### Deploy to Vercel
+
+vercel.json serves client/ as static pages and runs the Express API from api/index.js. Connect a PostgreSQL database such as Neon and set JWT_SECRET for Production. Each deployment applies new migrations before it goes live. Then create the first admin from your own computer with DATABASE_URL, ADMIN_EMAIL and ADMIN_PASSWORD set for that database:
+
+    node server/database/seeds/admin.js
+
 ### Tests
 
     npm test
