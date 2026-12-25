@@ -6,9 +6,14 @@
   ],
   "buildCommand": "npm run db:migrate",
   "outputDirectory": "client",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "client/404.html"
+    }
+  },
   "rewrites": [
     {
-      "source": "/api/(.*)",
+      "source": "/(.*)",
       "destination": "/api"
     }
   ],
