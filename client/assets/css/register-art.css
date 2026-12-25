@@ -1,0 +1,48 @@
+/* Illustration beside the registration form. register-art.js sets --fill from 0 to 1. */
+.auth-layout > .join-side { align-self: stretch; }
+.join-stick { position: sticky; top: 20px; max-width: 540px; }
+.join-stick .notice { margin: 18px 0 0; }
+.join-art svg { display: block; width: 100%; height: auto; overflow: visible; }
+.join-art .caption { min-height: 38px; margin: 2px 0 0; font: 600 29px/1.3 Caveat, "Segoe Print", cursive; text-align: center; color: var(--ink); }
+.join-art button { display: block; margin: 4px auto 0; padding: 8px 0; min-height: 36px; border: 0; background: none; color: #80574f; font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
+.join-art .level { transform: translateY(calc((1 - max(var(--fill, 0), .06)) * 212px)); }
+.join-art .group { font: 800 42px Manrope, Arial, sans-serif; }
+.join-art .flow { stroke-dasharray: 14 100; stroke-dashoffset: 14; opacity: 0; }
+.join-art :is(.beat, .spark, .ball) { transform-box: fill-box; transform-origin: center; }
+.join-art .happy, .join-art.complete .calm { display: none; }
+.join-art.complete .happy { display: inline; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .join-art .level { transition: transform 1.1s cubic-bezier(.3, .7, .3, 1) .5s; }
+  .join-art .wave { animation: join-wave 3.6s linear infinite; }
+  .join-art .beat { animation: join-beat 2.6s ease-in-out infinite; }
+  .join-art .ball { animation: join-squeeze 2.6s ease-in-out infinite; }
+  .join-art .donor-head { animation: join-nod 5s ease-in-out infinite; }
+  .join-art .nurse-head { transform-origin: 316px 144px; animation: join-tilt 7s ease-in-out infinite; }
+  .join-art .hand { transform-origin: 62px 68px; animation: join-clock 24s linear infinite; }
+  .join-art .spark { animation: join-float 4.4s ease-in-out infinite; }
+  .join-art .spark.late { animation-delay: -2.2s; }
+  .join-art .bag { transform-origin: 491px 88px; animation: join-sway 6s ease-in-out infinite; }
+  /* One pulse of blood travels to the bag each time a field is completed. */
+  .join-art .flow.go { animation: join-flow 1s ease-in; }
+  .join-art .group.swap { animation: join-pop .35s ease-out; transform-box: fill-box; transform-origin: center; }
+  .join-art.paused * { animation-play-state: paused; }
+  #donor-fields:not([hidden]) { animation: join-reveal .3s ease-out; }
+}
+@keyframes join-wave { to { transform: translateX(-64px); } }
+@keyframes join-beat { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.14); } 22% { transform: scale(1.01); } 30% { transform: scale(1.08); } }
+@keyframes join-squeeze { 0%, 45%, 100% { transform: scale(1); } 18% { transform: scale(1.06, .86); } }
+@keyframes join-nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-3deg); } }
+@keyframes join-tilt { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(-6deg); } }
+@keyframes join-clock { to { transform: rotate(360deg); } }
+@keyframes join-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-9px) rotate(6deg); } }
+@keyframes join-sway { 0%, 100% { transform: rotate(-.7deg); } 50% { transform: rotate(.7deg); } }
+@keyframes join-flow { from { stroke-dashoffset: 14; opacity: 1; } to { stroke-dashoffset: -100; opacity: 1; } }
+@keyframes join-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } }
+@keyframes join-reveal { from { opacity: 0; transform: translateY(-6px); } }
+
+@media (max-width: 760px) {
+  .join-stick { position: static; max-width: 420px; margin: 0 auto 24px; }
+  .join-art .caption { min-height: 0; font-size: 24px; }
+  .join-art button { min-height: 44px; margin-top: 0; }
+}
