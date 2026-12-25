@@ -1,4 +1,4 @@
-/* Illustration beside the registration form. register-art.js sets --fill from 0 to 1. */
+/* Donation room beside the login and registration forms. register-art.js sets --fill from 0 to 1. */
 .auth-layout > .join-side { align-self: stretch; }
 .join-stick { position: sticky; top: 20px; max-width: 540px; }
 .join-stick .notice { margin: 18px 0 0; }
@@ -45,4 +45,9 @@
   .join-stick { position: static; max-width: 420px; margin: 0 auto 24px; }
   .join-art .caption { min-height: 0; font-size: 24px; }
   .join-art button { min-height: 44px; margin-top: 0; }
+  /* Members log in often, so on phones the form comes before the drawing. */
+  [data-page="login"] .auth-layout { display: flex; flex-direction: column; }
+  [data-page="login"] .join-side { display: contents; }
+  [data-page="login"] .auth-card { order: 1; width: 100%; max-width: none; }
+  [data-page="login"] .join-stick { order: 2; width: 100%; margin-top: 28px; }
 }
