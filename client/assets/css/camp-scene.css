@@ -1,0 +1,15 @@
+/* Donation camp at the bottom of the homepage. camp-scene.js draws the people and turns day to night. */
+.camp-live { padding-top: clamp(48px, 6vw, 84px); background: #fffdfb; }
+.camp-live .story-heading { margin-bottom: clamp(24px, 3vw, 40px); }
+.camp-scene { position: relative; height: clamp(430px, 46vw, 680px); overflow: hidden; background: #8fc8ee; }
+.camp-scene .sky { position: absolute; inset: 0; background: linear-gradient(#3f8fd2, #8fc8ee 45%, #d3ecf8 75%); }
+.camp-scene .dusk { opacity: 0; background: linear-gradient(#5b3f7d, #c65b6e 22%, #f58a4b 48%, #ffc67d 72%); }
+.camp-scene .night { opacity: 0; background: linear-gradient(#0a1120, #1a2747 75%); }
+/* Fills the box like object-fit: cover and stays on the ground, so every layer lines up. */
+.camp-stage { position: absolute; bottom: 0; left: 50%; width: max(122%, 1080px); aspect-ratio: 1690 / 1190; transform: translateX(-50%); }
+.camp-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.camp-stage :is(.night-campus, .lights-a, .lights-b) { opacity: 0; }
+.camp-stage canvas { top: auto; bottom: 0; height: calc(480 / 1190 * 100%); }
+.camp-scene-toggle { position: absolute; right: 14px; top: 14px; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 20px; background: #fffdfbe0; color: #4b2a30; font: 600 12px/1.4 var(--sans); cursor: pointer; }
+.camp-scene-toggle[hidden] { display: none; }
+.camp-scene-toggle:focus-visible { outline: 2px solid #c91d32; outline-offset: 3px; }
