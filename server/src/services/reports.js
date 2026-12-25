@@ -46,6 +46,10 @@ async function users(f, paging) {
     p.push(f.role);
     c.push("u.role=$" + p.length);
   }
+  if (f.active) {
+    p.push(f.active === "true");
+    c.push("u.is_active=$" + p.length);
+  }
   if (f.q) {
     p.push("%" + f.q + "%");
     c.push("(u.name||' '||u.email) ILIKE $" + p.length);

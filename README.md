@@ -15,7 +15,7 @@ Blood donation coordination is often fragmented across calls and social posts. T
 - ABO/Rh preliminary red-cell matching, active accounts, availability, donation interval and same-district filtering.
 - Donor responses, requester confirmation, source-linked permanent donation records and atomic fulfillment updates.
 - Camp creation, nonoverlapping slots, capacity-safe bookings/cancellation, attendance and actual donation recording.
-- Admin users, activation, request verification/rejection, donors, donations, camp bookings and district, blood-group and monthly SQL reports.
+- Admin panel with an attention overview, verification queue, charts, account creation, password resets, donor record corrections, activation, filters, and district, blood-group and monthly SQL reports with CSV download.
 - Responsive public pages and role dashboards with loading, empty, validation, success and error states.
 
 ## Requirements
@@ -103,6 +103,7 @@ Each response and camp donation represents one donor and one bag. Requests requi
       pages/                 Public pages and dashboard document
       assets/css/            Responsive design
       assets/js/app.js       Fetch client and role dashboards
+      assets/js/admin.js     Admin panel screens and charts
       assets/images/         Local SVG favicon
     server/
       src/config/            Environment validation and pg pool

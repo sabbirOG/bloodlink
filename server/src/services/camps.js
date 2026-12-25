@@ -33,6 +33,12 @@ async function list(u, f, paging) {
     add("c.status=?", f.status);
     if (f.status === "upcoming") c.push("c.date>=CURRENT_DATE");
   }
+  if (f.scope)
+    c.push(
+      "c.status='upcoming' AND c.date" +
+        (f.scope === "open" ? ">=" : "<") +
+        "CURRENT_DATE",
+    );
   if (f.q) add("(c.name||' '||c.venue) ILIKE ?", "%" + f.q + "%");
   return R.page(
     "SELECT c.*,u.name AS organizer_name,u.phone AS organizer_phone FROM blood_camps c JOIN users u ON u.id=c.organizer_id WHERE " +

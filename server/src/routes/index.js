@@ -14,7 +14,8 @@ const V = require("../validators"),
 const A = require("../services/auth"),
   Q = require("../services/requests"),
   C = require("../services/camps"),
-  T = require("../services/reports");
+  T = require("../services/reports"),
+  M = require("../services/admin");
 const { transaction } = require("../config/db");
 const { fail, eligibility } = require("../utils/domain"),
   env = require("../config/env");
@@ -92,6 +93,16 @@ router.get(
       p.push(f.blood_group);
       c.push("d.blood_group=$" + p.length);
     }
+    if (f.q) {
+      p.push("%" + f.q + "%");
+      c.push("(u.name||' '||u.email||' '||u.phone) ILIKE $" + p.length);
+    }
+    if (f.available) c.push(f.available === "true" ? "d.available" : "NOT d.available");
+    if (f.eligible)
+      c.push(
+        (f.eligible === "true" ? "" : "NOT ") +
+          "(d.last_donation_date IS NULL OR d.last_donation_date<=CURRENT_DATE-$1::int)",
+      );
     return R.page(
       "SELECT u.id,u.name,u.phone,u.district,u.is_active,d.blood_group,d.available,d.last_donation_date,(d.last_donation_date IS NULL OR d.last_donation_date<=CURRENT_DATE-$1::int) eligible FROM users u JOIN donor_profiles d ON d.user_id=u.id WHERE " +
         c.join(" AND ") +
@@ -317,8 +328,28 @@ router.get(
   H(() => T.dashboard()),
 );
 router.get(
+  "/admin/overview",
+  H(() => M.overview()),
+);
+router.get(
   "/admin/users",
   H((req) => T.users(F(req), P(req))),
+);
+router.post(
+  "/admin/users",
+  H((req) => A.register(B(V.register, req)), 201),
+);
+router.get(
+  "/admin/users/:id",
+  H((req) => M.userDetail(I(req))),
+);
+router.put(
+  "/admin/users/:id/password",
+  H((req) => M.resetPassword(I(req), B(V.resetPassword, req).new_password)),
+);
+router.put(
+  "/admin/users/:id/donor",
+  H((req) => M.correctDonor(I(req), B(V.donorRecord, req))),
 );
 router.patch(
   "/admin/users/:id/status",

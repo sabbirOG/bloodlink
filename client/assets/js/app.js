@@ -198,17 +198,21 @@ const tabs = {
   ],
   admin: [
     ["overview", "Overview"],
-    ["users", "User management"],
     ["requests", "Blood requests"],
-    ["donors", "Donor directory"],
-    ["history", "Donation records"],
+    ["users", "Users"],
+    ["donors", "Donors"],
     ["camps", "Camps & bookings"],
-    ["reports", "Reports & insights"],
+    ["history", "Donation records"],
+    ["reports", "Reports"],
     ["profile", "My profile"],
   ],
 };
 function nav() {
   $("#user-label").textContent = user.name + " · " + title(user.role);
+  if (user.role === "admin") {
+    adminNav();
+    return mobileNav();
+  }
   $("#dashboard-nav").innerHTML = tabs[user.role]
     .map(
       ([id, t], i) =>
@@ -239,7 +243,7 @@ function mobileNav() {
 
 const heading = (t, s, a = "") =>
   '<div class="page-heading"><div><div class="eyebrow">' +
-  title(user.role) +
+  user.role.toUpperCase() +
   " WORKSPACE</div><h1>" +
   esc(t) +
   "</h1><p>" +
@@ -270,9 +274,10 @@ async function go(view, reset = true, push = false) {
   $("#workspace").innerHTML =
     '<p class="loading" role="status">Loading ' + esc(title(view)) + "…</p>";
   try {
-    if (view === "overview") await overview(request);
+    if (view === "overview")
+      await (user.role === "admin" ? adminOverview(request) : overview(request));
     else if (view === "profile") await profile(request);
-    else if (view === "reports") await reports(request);
+    else if (view === "reports") await adminReports(request);
     else await listing(request);
   } catch (e) {
     if (request !== navigation) return;
@@ -418,29 +423,31 @@ function config() {
     },
     users: {
       url: "/admin/users",
-      name: "User management",
-      sub: "Manage accounts and access across the network.",
+      name: "Users",
+      sub: "Create accounts, update details and control access.",
+      create: "user",
     },
     donors: {
       url: "/donors",
-      name: "Donor directory",
-      sub: "Eligibility is calculated from the configured donation gap.",
+      name: "Donors",
+      sub: "Eligibility follows the required waiting period after each donation.",
     },
   }[current];
 }
 function toolbar() {
+  if (user.role === "admin") return adminToolbar();
   let h = '<form id="filters" class="toolbar">';
-  if (["matching", "requests", "camps", "users"].includes(current))
+  if (["matching", "requests", "camps"].includes(current))
     h +=
       '<input type="search" name="q" aria-label="Search" placeholder="' + (current === "matching" ? "Search by hospital" : "Search by name") + '" value="' +
       esc(query.q) +
       '">';
-  if (["requests", "camps", "history", "donors"].includes(current))
+  if (["requests", "camps", "history"].includes(current))
     h +=
       '<input name="district" aria-label="District" placeholder="District" value="' +
       esc(query.district) +
       '">';
-  if (["requests", "donors", "history"].includes(current))
+  if (["requests", "history"].includes(current))
     h +=
       '<select name="blood_group" aria-label="Blood group"><option value="">All blood groups</option>' +
       groups
@@ -450,20 +457,6 @@ function toolbar() {
             (g === query.blood_group ? "selected" : "") +
             ">" +
             g +
-            "</option>",
-        )
-        .join("") +
-      "</select>";
-  if (current === "users")
-    h +=
-      '<select name="role" aria-label="Role"><option value="">All roles</option>' +
-      ["donor", "requester", "organizer", "admin"]
-        .map(
-          (r) =>
-            "<option " +
-            (r === query.role ? "selected" : "") +
-            ">" +
-            r +
             "</option>",
         )
         .join("") +
@@ -510,6 +503,8 @@ async function listing(request) {
     pager(r.pagination);
 }
 function rowsTable(rows) {
+  const adminTable = user.role === "admin" && adminRows(rows);
+  if (adminTable) return adminTable;
   if (["matching", "requests"].includes(current))
     return table(
       [
@@ -594,61 +589,6 @@ function rowsTable(rows) {
         esc(d.district),
         esc(title(d.source)),
         date(d.confirmed_at),
-      ]),
-    );
-  if (current === "users")
-    return table(
-      ["Name / Email", "Role", "District", "Account", ""],
-      rows.map((u) => [
-        esc(u.name) + "<small>" + esc(u.email) + "</small>",
-        badge(u.role),
-        esc(u.district),
-        badge(u.is_active ? "active" : "inactive"),
-        u.role !== "admin"
-          ? '<div class="actions">' +
-            btn(
-              "Edit",
-              "edit-user",
-              u.id,
-              'data-user="' +
-                esc(
-                  JSON.stringify({
-                    name: u.name,
-                    phone: u.phone,
-                    district: u.district,
-                  }),
-                ) +
-                '"',
-            ) +
-            btn(
-              u.is_active ? "Deactivate" : "Activate",
-              "status-user",
-              u.id,
-              'data-active="' + u.is_active + '"',
-            ) +
-            "</div>"
-          : "—",
-      ]),
-    );
-  if (current === "donors")
-    return table(
-      [
-        "Donor",
-        "Group",
-        "District",
-        "Last donation",
-        "Eligibility",
-        "Availability",
-        "Account",
-      ],
-      rows.map((d) => [
-        esc(d.name) + "<small>" + esc(d.phone) + "</small>",
-        esc(d.blood_group),
-        esc(d.district),
-        date(d.last_donation_date),
-        badge(d.eligible ? "eligible" : "ineligible"),
-        d.available ? "Available" : "Unavailable",
-        d.is_active ? "Active" : "Inactive",
       ]),
     );
 }
@@ -936,57 +876,11 @@ async function campDetail(id, page = 1) {
   }
   modal(c.name, h);
 }
-async function reports(request) {
-  const [d, b, m] = await Promise.all([
-    api("/admin/reports/districts"),
-    api("/admin/reports/blood-groups"),
-    api("/admin/reports/monthly"),
-  ]);
-  if (request !== navigation) return;
-  let h = heading(
-    "Network reports",
-    "Live SQL reports, grouped by district, blood group, and month.",
-  );
-  for (const [t, r] of [
-    ["District overview", d],
-    ["Blood group overview", b],
-  ])
-    h +=
-      '<section class="report-section"><h2>' +
-      t +
-      "</h2>" +
-      table(
-        [
-          "Group",
-          "Donors",
-          "Eligible active",
-          "Available active",
-          "Requests",
-          "Donations",
-        ],
-        r.data.map((r) => [
-          esc(title(r.label)),
-          r.total_donors,
-          r.eligible_donors,
-          r.available_donors,
-          r.blood_requests,
-          r.completed_donations,
-        ]),
-      ) +
-      "</section>";
-  h +=
-    '<section class="report-section"><h2>Monthly activity · Last 12 months</h2>' +
-    table(
-      ["Month", "Requests created", "Completed donations", "Scheduled camps"],
-      m.data.map((r) => [esc(r.month), r.requests, r.donations, r.camps]),
-    ) +
-    "</section>";
-  $("#workspace").innerHTML = h;
-}
 async function action(el) {
   const a = el.dataset.action,
     id = el.dataset.id;
   if (a === "mobile-more") return modal("Your workspace", '<div class="mobile-menu-list">'+tabs[user.role].map(([key,name])=>btn(esc(name),'nav',key,'','secondary')).join('')+'</div>');
+  if (user.role === "admin" && (await adminAction(a, el))) return;
   if (a === "nav") {
     if ($("#modal").open) $("#modal").close();
     return go(id, true, true);
@@ -1083,19 +977,6 @@ async function action(el) {
         id,
       ),
     );
-  if (a === "edit-user") {
-    const u = JSON.parse(el.dataset.user);
-    return modal(
-      "Edit user information",
-      form(
-        "admin-profile",
-        field("name", "Name", "text", u.name) +
-          field("phone", "Phone", "tel", u.phone) +
-          field("district", "District", "text", u.district),
-        id,
-      ),
-    );
-  }
   let url,
     method = "PATCH",
     data,
@@ -1140,7 +1021,18 @@ async function action(el) {
     ask = true;
   }
   if (!url) return;
-  if (ask && !confirm("Continue with this action?")) return;
+  const question = {
+    "close-request": "Close this request? It will stop matching donors.",
+    "delete-request": "Delete this request permanently?",
+    "cancel-camp": "Cancel this camp? Its open bookings are cancelled too.",
+    "complete-camp": "Mark this camp as completed? Attendance can no longer be recorded.",
+    "cancel-booking": "Cancel this booking?",
+    "status-user":
+      el.dataset.active === "true"
+        ? "Deactivate this account? The user is logged out and cannot log in."
+        : "Reactivate this account? The user can log in again.",
+  }[a];
+  if (ask && !confirm(question)) return;
   await api(url, method, data);
   toast("Changes saved.");
   if (a === "book") return campDetail(el.dataset.camp);
@@ -1148,8 +1040,10 @@ async function action(el) {
     ["respond", "accept", "decline", "cancel-response", "verify"].includes(a) &&
     $("#modal").open &&
     detail.type === "request"
-  )
+  ) {
+    if (user.role === "admin") await go(current, false);
     return requestDetail(detail.id);
+  }
   $("#modal").close();
   return go(current, false);
 }
@@ -1160,7 +1054,6 @@ async function submit(f) {
   let url,
     method = "PUT";
   if (kind === "profile") url = "/users/me";
-  if (kind === "admin-profile") url = "/admin/users/" + id;
   if (kind === "password") url = "/users/me/password";
   if (kind === "request") {
     data.bags = Number(data.bags);
@@ -1191,7 +1084,8 @@ async function submit(f) {
     url = "/admin/requests/" + id + "/reject";
     method = "PATCH";
   }
-  await api(url, method, data);
+  if (kind.startsWith("admin-")) await api(...adminSubmission(kind, id, data));
+  else await api(url, method, data);
   toast("Saved successfully.");
   if (kind === "password") {
     user = null;

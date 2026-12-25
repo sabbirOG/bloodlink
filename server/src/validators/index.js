@@ -54,6 +54,14 @@ const profile = z
   changePassword = z
     .object({ current_password: z.string().max(200), new_password: password })
     .strict();
+const resetPassword = z.object({ new_password: password }).strict(),
+  donorRecord = z
+    .object({
+      blood_group: z.enum(groups),
+      last_donation_date: past.nullable(),
+      available: z.boolean(),
+    })
+    .strict();
 const request = z
   .object({
     patient_name: text(),
@@ -142,6 +150,11 @@ function filters(q) {
         .optional(),
       date: date.optional(),
       mine: z.enum(["true", "false"]).optional(),
+      urgency: z.enum(["normal", "urgent", "critical"]).optional(),
+      scope: z.enum(["open", "overdue"]).optional(),
+      active: z.enum(["true", "false"]).optional(),
+      eligible: z.enum(["true", "false"]).optional(),
+      available: z.enum(["true", "false"]).optional(),
     })
     .parse(q);
 }
@@ -150,6 +163,8 @@ module.exports = {
   login,
   profile,
   changePassword,
+  resetPassword,
+  donorRecord,
   request,
   camp,
   slot,

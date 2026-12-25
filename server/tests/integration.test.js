@@ -785,6 +785,117 @@ test("Admin activation, deactivation and report aggregates", async () => {
     12,
   );
 });
+test("Admin overview counts agree with the database and stay private", async () => {
+  assert.equal((await api("get", "/admin/overview", "group0")).status, 403);
+  const { counts, queue, supply, activity } = (
+    await api("get", "/admin/overview", "admin")
+  ).body.data;
+  const expected = await R.one(
+    "SELECT (SELECT count(*)::int FROM blood_requests WHERE status='pending') to_verify,(SELECT count(*)::int FROM users WHERE is_active) active_users",
+  );
+  assert.equal(counts.to_verify, expected.to_verify);
+  assert.equal(counts.active_users, expected.active_users);
+  assert.ok(queue.length <= 5);
+  assert.deepEqual(supply.map((s) => s.label), groups);
+  assert.equal(
+    supply.reduce((n, s) => n + s.ready_donors, 0),
+    counts.ready_donors,
+  );
+  assert.equal(
+    supply.reduce((n, s) => n + s.open_requests, 0),
+    counts.open_requests,
+  );
+  assert.ok(activity.length > 0);
+  const ready = await api(
+    "get",
+    "/donors?eligible=true&available=true&limit=100",
+    "admin",
+  );
+  assert.equal(
+    ready.body.data.filter((d) => d.is_active).length,
+    counts.ready_donors,
+  );
+});
+test("Admin request and camp date filters separate open from overdue", async () => {
+  const made = (await api("post", "/requests", "requester", requestBody({ urgency: "critical" }))).body.data;
+  const ids = async (query) =>
+    (await api("get", "/admin/requests?limit=100&" + query, "admin")).body.data.map((r) => r.id);
+  assert.ok((await ids("scope=open&urgency=critical")).includes(made.id));
+  assert.ok(!(await ids("scope=overdue")).includes(made.id));
+  await pool.query("UPDATE blood_requests SET required_date=CURRENT_DATE-1 WHERE id=$1", [made.id]);
+  assert.ok(!(await ids("scope=open")).includes(made.id));
+  assert.ok((await ids("scope=overdue")).includes(made.id));
+  await pool.query("DELETE FROM blood_requests WHERE id=$1", [made.id]);
+  const past = (await api("get", "/admin/camps?scope=overdue&limit=100", "admin")).body.data;
+  assert.ok(past.every((c) => c.status === "upcoming" && c.date < today()));
+  assert.equal((await api("get", "/admin/requests?scope=unknown", "admin")).status, 400);
+});
+test("Admin creates users, resets passwords and corrects donor records", async () => {
+  const person = {
+    name: "Added Donor",
+    email: "added-donor@example.test",
+    phone: "01712345678",
+    district: "Dhaka",
+    password: "TemporaryPass26",
+    role: "donor",
+    blood_group: "A+",
+    last_donation_date: null,
+  };
+  assert.equal((await api("post", "/admin/users", "group0", person)).status, 403);
+  const created = await api("post", "/admin/users", "admin", person);
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.password_hash, undefined);
+  assert.equal((await api("post", "/admin/users", "admin", person)).status, 409);
+  assert.equal(
+    (await api("post", "/admin/users", "admin", { ...person, email: "second-admin@example.test", role: "admin" })).status,
+    400,
+  );
+  const url = "/admin/users/" + created.body.data.id;
+  const login = (secret) =>
+    api("post", "/auth/login", null, { email: person.email, password: secret });
+  const session = (await login(person.password)).body.data.token;
+
+  assert.equal((await api("put", url + "/password", "group0", { new_password: "AnotherPass2026" })).status, 403);
+  assert.equal((await api("put", url + "/password", "admin", { new_password: "short" })).status, 400);
+  assert.equal((await api("put", url + "/password", "admin", { new_password: "AnotherPass2026" })).status, 200);
+  assert.equal((await api("get", "/auth/me", session)).status, 401);
+  assert.equal((await login(person.password)).status, 401);
+  assert.equal((await login("AnotherPass2026")).status, 200);
+
+  const record = { blood_group: "B-", last_donation_date: offset(-10), available: false };
+  assert.equal((await api("put", url + "/donor", "admin", record)).status, 200);
+  const shown = (await api("get", url, "admin")).body.data;
+  assert.equal(shown.blood_group, "B-");
+  assert.equal(shown.eligible, false);
+  assert.equal(shown.available, false);
+  assert.equal(shown.password_hash, undefined);
+  assert.equal(shown.token_version, undefined);
+  assert.equal(shown.totals.confirmed_donations, 0);
+  assert.equal((await api("get", url, "group0")).status, 403);
+  assert.equal((await api("put", url + "/donor", "admin", { ...record, last_donation_date: offset(1) })).status, 400);
+  assert.equal((await api("put", "/admin/users/" + users.requester.id + "/donor", "admin", record)).status, 409);
+});
+test("Admin corrections cannot contradict confirmed donations or change admins", async () => {
+  const donated = await R.one(
+    "SELECT donor_id,max(donation_date) latest FROM donation_records GROUP BY donor_id LIMIT 1",
+  );
+  const before = await R.donorById(donated.donor_id);
+  const url = "/admin/users/" + donated.donor_id + "/donor";
+  for (const last_donation_date of [null, "2020-01-01"])
+    assert.equal(
+      (await api("put", url, "admin", { blood_group: before.blood_group, last_donation_date, available: true })).status,
+      409,
+    );
+  assert.equal(
+    (await R.donorById(donated.donor_id)).last_donation_date,
+    before.last_donation_date,
+  );
+  assert.equal(
+    (await api("put", "/admin/users/" + users.admin.id + "/password", "admin", { new_password: "AnotherPass2026" })).status,
+    403,
+  );
+  assert.equal((await api("get", "/admin/users/" + users.admin.id, "admin")).status, 200);
+});
 test("Password change and logout revoke JWTs", async () => {
   await fixture("sessions");
   assert.equal(

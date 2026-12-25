@@ -55,7 +55,12 @@ HTTP statuses: 200 success, 201 created, 400 validation, 401 invalid/revoked/ina
 | PATCH | /api/bookings/:id/record-donation |
 | GET | /api/dashboard |
 | GET | /api/admin/dashboard |
+| GET | /api/admin/overview |
 | GET | /api/admin/users |
+| POST | /api/admin/users |
+| GET | /api/admin/users/:id |
+| PUT | /api/admin/users/:id/password |
+| PUT | /api/admin/users/:id/donor |
 | PATCH | /api/admin/users/:id/status |
 | PUT | /api/admin/users/:id |
 | GET | /api/admin/requests |
@@ -260,6 +265,7 @@ Login returns data.user and data.token. The current-user endpoints return public
 - Booking create/cancel and personal booking history: donor only; cancellation requires donor ownership.
 - All /admin endpoints and full /donors directory: admin only. /dashboard returns role-specific SQL statistics.
 - Admin status changes revoke tokens on both activation and deactivation. Admins cannot deactivate themselves or other admins through this API. Admin profile editing cannot modify roles or passwords.
+- POST /admin/users takes the registration body and cannot create admins. PUT /admin/users/:id/password takes new_password and revokes the user's sessions. PUT /admin/users/:id/donor takes blood_group, last_donation_date (or null) and available; the date cannot be earlier than the donor's latest confirmed donation (409). Other admin accounts cannot be changed through these routes.
 
 ## Request workflow rules
 
@@ -285,7 +291,7 @@ Verify requires no body. Reject requires reason (5-2000 characters). Both store 
 
 ## Pagination and filters
 
-page defaults to 1, limit to 20 (maximum 100). Every path id must be a UUID. Request lists: q, district, blood_group, status, mine=true. Camps: q, district, date, status, mine=true. Admin users: q, role. Donor directory and donation lists: district, blood_group. Donor matching requests: q. Matching donor/response/booking lists support page/limit.
+page defaults to 1, limit to 20 (maximum 100). Every path id must be a UUID. Request lists: q, district, blood_group, status, urgency, scope, mine=true. Camps: q, district, date, status, scope, mine=true. scope=open means unfinished with a date from today; scope=overdue means unfinished with a past date. Admin users: q, role, active. Donor directory also: q, eligible, available. Donor directory and donation lists: district, blood_group. Donor matching requests: q. Matching donor/response/booking lists support page/limit.
 
 Strict Zod schemas, SQL parameterization, role/ownership checks and safe error handling apply on the backend. JSON is capped at 32 KiB. Login/registration are rate-limited. CORS is not authentication. API documentation describes implemented behavior; see README for deployment and clinical limitations.
 

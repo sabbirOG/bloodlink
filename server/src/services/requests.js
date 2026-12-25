@@ -30,6 +30,13 @@ function conditions(f, u) {
   if (f.district) add("lower(r.district)=lower(?)", f.district);
   if (f.blood_group) add("r.blood_group=?", f.blood_group);
   if (f.status) add("r.status=?", f.status);
+  if (f.urgency) add("r.urgency=?", f.urgency);
+  if (f.scope)
+    c.push(
+      "r.status IN ('pending','verified','in_progress') AND r.required_date" +
+        (f.scope === "open" ? ">=" : "<") +
+        "CURRENT_DATE",
+    );
   if (f.q)
     add("(r.patient_name||' '||r.hospital_name) ILIKE ?", "%" + f.q + "%");
   return { p, c };
