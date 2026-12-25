@@ -380,6 +380,7 @@ async function profile(request) {
         ),
     ) +
     '<p class="helper">Changing your password logs out all existing sessions.</p></section></div>';
+  passwordToggles($("#workspace"));
 }
 function config() {
   return {
@@ -1167,7 +1168,7 @@ function bind() {
     }
     if (!f.dataset.form) return;
     e.preventDefault();
-    const b = $("button", f);
+    const b = $('button:not([type="button"])', f);
     b.disabled = true;
     $(".form-error", f).textContent = "";
     try {
@@ -1179,7 +1180,33 @@ function bind() {
     }
   });
 }
+/* Adds a Show/Hide button to each password box inside root. */
+function passwordToggles(root = document) {
+  for (const input of root.querySelectorAll('input[type="password"]')) {
+    const name = input.closest("label").firstChild.textContent.trim();
+    const box = document.createElement("span"), button = document.createElement("button");
+    box.className = "password-box";
+    button.type = "button";
+    const show = (visible) => {
+      input.type = visible ? "text" : "password";
+      button.textContent = visible ? "Hide" : "Show";
+      button.setAttribute("aria-label", (visible ? "Hide " : "Show ") + name.toLowerCase());
+    };
+    input.setAttribute("aria-label", name);
+    const hint = input.closest("label").querySelector("small");
+    if (hint) input.setAttribute("aria-description", hint.textContent);
+    input.spellcheck = false;
+    input.autocapitalize = "none";
+    input.replaceWith(box);
+    box.append(input, button);
+    button.addEventListener("click", () => show(input.type === "password"));
+    // Hide it again before sending, so browsers still offer to save the password.
+    input.form.addEventListener("submit", () => show(false));
+    show(false);
+  }
+}
 const page = document.body.dataset.page;
+passwordToggles();
 if (page === "dashboard") boot();
 const params = new URLSearchParams(location.search);
 const nextSection = params.get("next");
@@ -1193,7 +1220,7 @@ if (page === "login")
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target,
-      b = $("button", f);
+      b = $('button:not([type="button"])', f);
     b.disabled = true;
     $(".form-error", f).textContent = "";
     try {
@@ -1221,7 +1248,7 @@ if (page === "register") {
   $("[name=last_donation_date]", f).max = day();
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const b = $("button", f);
+    const b = $('button:not([type="button"])', f);
     b.disabled = true;
     $(".form-error", f).textContent = "";
     try {
