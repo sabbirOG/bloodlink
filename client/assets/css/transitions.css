@@ -1,0 +1,22 @@
+/* Fade between pages when a navigation link is clicked.
+   Browsers without cross-page view transitions simply change page as usual. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.4s;
+    animation-timing-function: ease-in-out;
+  }
+
+  /* Keep the shared navigation bars in place while the content fades. */
+  .site-header {
+    view-transition-name: site-header;
+  }
+
+  #public-mobile-nav {
+    view-transition-name: public-mobile-nav;
+  }
+}

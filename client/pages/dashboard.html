@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#b92138" />
+    <title>
+      Your community dashboard | Blood Donation and Emergency Request Network
+    </title>
+    <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48 64x64" />
+    <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" sizes="180x180" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+    <script src="/assets/js/app.js?v=3" defer></script>
+    <link rel="stylesheet" href="/assets/css/mobile.css?v=8"><link rel="stylesheet" href="/assets/css/transitions.css?v=1">
+</head>
+  <body data-page="dashboard">
+    <header class="dash-header">
+      <a class="brand" href="/"
+        ><span class="brand-icon">♥</span
+        ><span>BloodLink<small>DONATION & EMERGENCY NETWORK</small></span></a
+      >
+      <div class="actions">
+        <span id="user-label"></span
+        ><button id="logout" class="button secondary">Log out</button>
+      </div>
+    </header>
+    <div class="dashboard">
+      <aside>
+        <p class="eyebrow">YOUR WORKSPACE</p>
+        <nav id="dashboard-nav" aria-label="Dashboard sections"></nav>
+        <div class="sidebar-note">
+          <span>♥</span><strong>Every connection counts.</strong>
+          <p>Thank you for being part of a community that cares.</p>
+        </div>
+      </aside>
+      <main id="workspace" tabindex="-1">
+        <p class="loading">Loading your dashboard…</p>
+      </main>
+    </div>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button id="modal-close" class="icon-button" aria-label="Close dialog">
+          ×
+        </button>
+      </div>
+      <div id="modal-body"></div>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
