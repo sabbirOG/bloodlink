@@ -44,7 +44,7 @@ app.use("/api", (req, res) =>
   res.status(404).json({ error: { message: "API route not found." } }),
 );
 const client = path.resolve(__dirname, "../../client");
-app.get(/^\/(?:pages\/)?(about|camps|contact|dashboard|login|register)\/?$/i, (req, res) => {
+app.get(/^\/(?:pages\/)?(about|camps|contact|dashboard|login|register|requests)\/?$/i, (req, res) => {
   const query = req.originalUrl.indexOf("?");
   res.redirect(308, "/pages/" + req.params[0].toLowerCase() + ".html" +
     (query < 0 ? "" : req.originalUrl.slice(query)));

@@ -896,6 +896,38 @@ test("Admin corrections cannot contradict confirmed donations or change admins",
   );
   assert.equal((await api("get", "/admin/users/" + users.admin.id, "admin")).status, 200);
 });
+test("Visitors see camps and verified requests without private details", async () => {
+  const create = async (over) =>
+    (await api("post", "/requests", "requester", requestBody({ district: "Khulna", ...over }))).body.data;
+  const shown = async (query = "") =>
+    (await api("get", "/public/requests?district=khulna" + query)).body.data;
+  const hidden = await create({ patient_name: "Private Patient" });
+  assert.deepEqual(await shown(), []);
+  await api("patch", "/admin/requests/" + hidden.id + "/verify", "admin");
+  const rows = await shown();
+  assert.equal(rows.length, 1);
+  assert.deepEqual(Object.keys(rows[0]).sort(), ["bags_needed", "blood_group", "district", "required_date", "urgency"]);
+  assert.equal((await shown("&blood_group=" + encodeURIComponent(hidden.blood_group))).length, 1);
+  assert.equal((await shown("&blood_group=B-")).length, 0);
+  await pool.query("UPDATE blood_requests SET required_date=CURRENT_DATE-1 WHERE id=$1", [hidden.id]);
+  assert.deepEqual(await shown(), []);
+  await pool.query("DELETE FROM blood_requests WHERE id=$1", [hidden.id]);
+
+  const camp = (await api("post", "/camps", "organizer", {
+    name: "Open Camp", description: "", venue: "Town Hall", district: "Khulna", date: offset(3), start_time: "09:00", end_time: "12:00",
+  })).body.data;
+  await api("post", "/camps/" + camp.id + "/slots", "organizer", { start_time: "09:00", end_time: "10:00", capacity: 4 });
+  const camps = (await api("get", "/public/camps?district=Khulna")).body.data;
+  assert.equal(camps.length, 1);
+  assert.equal(camps[0].places_left, 4);
+  assert.deepEqual(Object.keys(camps[0]).sort(), ["date", "description", "district", "end_time", "name", "places_left", "start_time", "venue"]);
+  await api("patch", "/camps/" + camp.id + "/cancel", "organizer");
+  assert.equal((await api("get", "/public/camps?district=Khulna")).body.data.length, 0);
+
+  assert.deepEqual((await api("get", "/public/compatibility")).body.data, compatible);
+  for (const path of ["/camps", "/requests", "/donors", "/admin/overview"])
+    assert.equal((await api("get", path)).status, 401, path);
+});
 test("Password change and logout revoke JWTs", async () => {
   await fixture("sessions");
   assert.equal(

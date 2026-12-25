@@ -19,12 +19,12 @@
   ],
   "redirects": [
     {
-      "source": "/:page(about|camps|contact|dashboard|login|register)",
+      "source": "/:page(about|camps|contact|dashboard|login|register|requests)",
       "destination": "/pages/:page.html",
       "permanent": true
     },
     {
-      "source": "/pages/:page(about|camps|contact|dashboard|login|register)",
+      "source": "/pages/:page(about|camps|contact|dashboard|login|register|requests)",
       "destination": "/pages/:page.html",
       "permanent": true
     }

@@ -15,7 +15,8 @@ const A = require("../services/auth"),
   Q = require("../services/requests"),
   C = require("../services/camps"),
   T = require("../services/reports"),
-  M = require("../services/admin");
+  M = require("../services/admin"),
+  W = require("../services/public");
 const { transaction } = require("../config/db");
 const { fail, eligibility } = require("../utils/domain"),
   env = require("../config/env");
@@ -48,6 +49,19 @@ router.post(
     setSession(res, token);
     res.json({ data: { user } });
   },
+);
+// Readable without an account.
+router.get(
+  "/public/camps",
+  H((req) => W.camps(F(req), P(req))),
+);
+router.get(
+  "/public/requests",
+  H((req) => W.requests(F(req), P(req))),
+);
+router.get(
+  "/public/compatibility",
+  H(() => W.compatibility()),
 );
 router.use(auth);
 router.post(

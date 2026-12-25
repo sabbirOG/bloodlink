@@ -263,6 +263,7 @@ Login returns data.user and data.token. The current-user endpoints return public
 - Donor responses, acceptance/decline/cancellation, availability and personal history: donor only. Response mutations check the donor owns that response.
 - Camp creation: organizer only. Edit/cancel/complete/slot creation/bookings/attendance: owning organizer/admin. Camp list/details/slots: authenticated users.
 - Booking create/cancel and personal booking history: donor only; cancellation requires donor ownership.
+- No login: GET /public/camps, /public/requests and /public/compatibility. Requests are listed only after verification and show blood group, bags needed, district, urgency and date, never patient, hospital or contact details.
 - All /admin endpoints and full /donors directory: admin only. /dashboard returns role-specific SQL statistics.
 - Admin status changes revoke tokens on both activation and deactivation. Admins cannot deactivate themselves or other admins through this API. Admin profile editing cannot modify roles or passwords.
 - POST /admin/users takes the registration body and cannot create admins. PUT /admin/users/:id/password takes new_password and revokes the user's sessions. PUT /admin/users/:id/donor takes blood_group, last_donation_date (or null) and available; the date cannot be earlier than the donor's latest confirmed donation (409). Other admin accounts cannot be changed through these routes.

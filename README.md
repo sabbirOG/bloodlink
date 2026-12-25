@@ -8,6 +8,7 @@ Blood donation coordination is often fragmented across calls and social posts. T
 
 ## Features
 
+- Without an account: upcoming camps, verified blood requests (no private details) and a blood group compatibility checker.
 - Four roles: donor, requester, camp organizer and admin. Public registration cannot create an admin.
 - bcrypt passwords, two-hour JWT sessions, role and ownership authorization, session revocation on logout/password changes/deactivation.
 - Dynamic configurable donation interval (120 days by default); independent availability switch.
