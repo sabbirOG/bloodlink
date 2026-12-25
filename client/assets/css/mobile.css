@@ -9,13 +9,14 @@
  html{scroll-padding-top:85px}
  body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
  body:not([data-page="home"]){font-size:15px}
- body:not([data-page="home"]) .site-header{position:sticky;top:0;z-index:10;background:#fff;display:flex;flex-wrap:wrap;padding:14px 18px 0;gap:12px;border-bottom:1px solid var(--line)}
- body:not([data-page="home"]) .site-header .brand{font-size:22px;min-height:44px}
- .site-header .brand small{font-size:7px;letter-spacing:.8px}
- body:not([data-page="home"]) .site-header nav{display:flex;width:100%;gap:0;overflow-x:auto;scrollbar-width:none;align-items:center;border-top:1px solid var(--line);padding:3px 0}
- body:not([data-page="home"]) .site-header nav>a:not(.button){display:inline-flex;font-size:12px;padding:12px 11px;white-space:nowrap;min-height:44px;align-items:center}
- body:not([data-page="home"]) .site-header nav>.button{display:inline-flex;font-size:12px;min-height:44px;padding:12px 11px;border:0;background:transparent;color:var(--red);white-space:nowrap}
- body:not([data-page="home"]) .site-header nav .secondary{display:inline-flex;color:var(--ink)}
+ /* One compact row: Home, Donate, Camps and Log in already sit in the bottom bar. */
+ body:not([data-page="home"]) .site-header{position:sticky;top:0;z-index:10;background:#fff;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;padding:10px 16px;gap:10px;border-bottom:1px solid var(--line)}
+ body:not([data-page="home"]) .site-header .brand{font-size:21px;min-height:44px;flex:none}
+ .site-header .brand small{display:none}
+ body:not([data-page="home"]) .site-header nav{display:flex;gap:2px;align-items:center}
+ body:not([data-page="home"]) .site-header nav>a:not(.button){display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:22px;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+ body:not([data-page="home"]) .site-header nav>a[aria-current]:not(.button){background:var(--soft);color:var(--red)}
+ body:not([data-page="home"]) .site-header nav>.button,body:not([data-page="home"]) .site-header nav>a[href^="/pages/camps.html"]{display:none}
  .dash-header{height:72px;padding:12px 18px;padding-top:max(12px,env(safe-area-inset-top));gap:12px}
  .dash-header .brand{font-size:21px}.dash-header .brand small{font-size:6px;letter-spacing:.8px}.dash-header .button{min-height:44px;font-size:12px;padding:10px 13px}
  .dashboard{display:block;min-height:calc(100dvh - 72px)}
@@ -57,3 +58,7 @@
 #public-mobile-nav{display:none}
 @media(max-width:760px){body:has(#public-mobile-nav){padding-bottom:calc(80px + env(safe-area-inset-bottom))}#public-mobile-nav{position:fixed;inset:auto 0 0;display:flex;justify-content:space-around;gap:5px;z-index:15;border-top:1px solid #e7e7eb;background:#fff;padding:7px 10px calc(7px + env(safe-area-inset-bottom));font-family:Arial,sans-serif}#public-mobile-nav a{display:flex;flex:1;max-width:125px;min-height:53px;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#777b85;border-radius:10px;font-size:11px;font-weight:600;line-height:1.2;text-decoration:none}#public-mobile-nav a[aria-current]{background:#b51f32;color:#fff}#public-mobile-nav a:focus-visible{outline:2px solid #a32035;outline-offset:-3px}body:has(#public-mobile-nav) #toast{bottom:calc(88px + env(safe-area-inset-bottom))}}
 @media(max-width:760px) and (orientation:landscape){#public-mobile-nav{padding-block:3px}#public-mobile-nav a{min-height:44px;flex-direction:row}}
+/* Tablets have no bottom bar, so every link stays in the header. */
+@media(min-width:761px) and (max-width:1050px){.site-header{padding-inline:24px;gap:16px}.site-header nav{gap:16px}.site-header nav>a:not(.button){display:inline;font-size:13px;white-space:nowrap}.site-header nav>.button{padding:10px 13px;font-size:12px;white-space:nowrap}.site-header .brand small{display:none}}
+.site-header nav>a[aria-current]:not(.button){color:var(--red);font-weight:600}
+@media(max-width:350px){body:not([data-page="home"]) .site-header{padding-inline:12px;gap:6px}body:not([data-page="home"]) .site-header .brand{font-size:19px}body:not([data-page="home"]) .site-header nav>a:not(.button){padding-inline:8px}}
