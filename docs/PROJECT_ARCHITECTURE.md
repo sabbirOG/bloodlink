@@ -14,7 +14,9 @@ Routes define HTTP endpoints and role permissions. Controller helpers parse requ
 - requests.js: request state, compatibility, donor matching, responses, transactional confirmations and verification history.
 - camps.js: events, nonoverlapping slots, transaction-safe bookings, cancellation, attendance and actual donations.
 - reports.js: system statistics, filtered administration lists, district/blood-group CTE aggregation and 12-month activity.
-- utils/domain.js: independently testable compatibility and donation eligibility rules.
+- commitments.js: frees a donor's other responses and bookings after a donation or deactivation.
+- utils/domain.js: independently testable compatibility and donation eligibility rules, and the application calendar.
+- utils/districts.js: the 64 districts and their alternative spellings.
 
 ## State decisions
 
@@ -34,7 +36,7 @@ Login/registration rate limiting uses an in-memory store suitable for one proces
 
 ## Interface design
 
-Public landing, about, contact, login, registration and camp entry pages use a consistent red/white medical-community design. Role dashboards share forms, cards, table patterns, modal details, pagination, filters, notifications, loading, validation and empty states. Medical disclaimers appear beside donor eligibility and matching workflows. Public camp entry directs visitors to authenticate before accessing actual database listings.
+Public landing, about, contact, login, registration and camp entry pages use a consistent red/white medical-community design. Role dashboards share forms, cards, table patterns, modal details, pagination, filters, notifications, loading, validation and empty states. Medical disclaimers appear beside donor eligibility and matching workflows. Visitors can browse camps and verified requests; booking and responding need an account.
 
 ## Viva discussion points
 

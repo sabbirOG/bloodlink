@@ -1,6 +1,8 @@
 const { pool } = require("../config/db");
 const one = async (sql, p = [], db = pool) => (await db.query(sql, p)).rows[0];
 const many = async (sql, p = [], db = pool) => (await db.query(sql, p)).rows;
+// A search term is plain text: % and _ must not act as wildcards.
+const contains = (q) => "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
 const publicUser = (u) => {
   if (!u) return u;
   const { password_hash, token_version, ...safe } = u;
@@ -39,4 +41,4 @@ async function page(sql, p = [], paging = { page: 1, limit: 20 }, db = pool) {
     },
   };
 }
-module.exports = { one, many, publicUser, userById, donorById, page };
+module.exports = { one, many, contains, publicUser, userById, donorById, page };

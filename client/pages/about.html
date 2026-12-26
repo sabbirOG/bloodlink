@@ -4,15 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#b92138" />
+    <meta name="description" content="How BloodLink helps blood donors, patients, hospitals and camp organizers in Bangladesh find each other." />
     <title>
       Care connects us. | Blood Donation and Emergency Request Network
     </title>
     <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48 64x64" />
     <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" sizes="180x180" />
-    <link rel="stylesheet" href="/assets/css/style.css?v=3" />
-    <script src="/assets/js/app.js?v=5" defer></script>
-    <link rel="stylesheet" href="/assets/css/mobile.css?v=10"><link rel="stylesheet" href="/assets/css/transitions.css?v=1">
+    <link rel="stylesheet" href="/assets/css/style.css?v=6" />
+    <script src="/assets/js/app.js?v=10" defer></script>
+    <link rel="stylesheet" href="/assets/css/mobile.css?v=13"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;display=swap"><link rel="stylesheet" href="/assets/css/footer.css?v=5"><link rel="stylesheet" href="/assets/css/transitions.css?v=1">
 </head>
   <body data-page="about">
     <header class="site-header">
@@ -38,21 +39,21 @@
       </p>
       <div class="grid three">
         <article class="card">
-          <h3>Find a match</h3>
+          <h2 class="card-title">Find a match</h2>
           <p>
             Preliminary red-cell matching considers blood group, district,
             availability, account status, and the configured donation gap.
           </p>
         </article>
         <article class="card">
-          <h3>Coordinate with confidence</h3>
+          <h2 class="card-title">Coordinate with confidence</h2>
           <p>
             Request verification is recorded separately from donation progress.
             Bookings and donor acceptance never count as completed donations.
           </p>
         </article>
         <article class="card">
-          <h3>Keep a clear record</h3>
+          <h2 class="card-title">Keep a clear record</h2>
           <p>
             Confirmed donations update donor history and eligibility. Organizers
             and requesters can manage only their own resources.
@@ -65,19 +66,45 @@
         qualified medical team must confirm suitability and compatibility.
       </div>
     </main>
-    <footer>
-      <a class="brand" href="/">♥ BloodLink</a>
-      <p>Blood Donation and Emergency Request Network</p>
-      <p>Every connection is a chance to help.</p>
-      <small
-        >Preliminary eligibility and red-cell matching only. Professional
-        medical screening and crossmatching are required before every donation.
-        This platform is not an emergency service.</small
-      >
-      <p>
-        <a href="/pages/about.html">About</a> ·
-        <a href="/pages/contact.html">Contact</a>
-      </p>
+    <footer class="site-footer">
+      <div class="footer-main">
+      <div class="footer-brand">
+        <a class="footer-logo" href="/"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5C16 18 10 24 10 32a14 14 0 0 0 28 0c0-8-6-14-14-27Z" fill="#c91d32" stroke="#fffdfb" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 39c-7-5-7-11-3-11 2 0 3 2 3 2s1-2 3-2c4 0 4 6-3 11Z" fill="#fffdfb"/></svg>BLOODLINK</a>
+        <p class="footer-hand">Give a little. Help a lot.</p>
+        <p>Connecting blood donors, patients and donation camps near you.</p>
+        <a class="footer-button" href="/pages/register.html">Become a donor</a>
+      </div>
+      <nav aria-label="Explore">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="/">Home</a></li>
+          <li><a href="/pages/camps.html">Donation camps</a></li>
+          <li><a href="/pages/requests.html">Blood needed</a></li>
+          <li><a href="/pages/about.html">About us</a></li>
+          <li><a href="/pages/contact.html">Contact</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Take part">
+        <h2>Take part</h2>
+        <ul>
+          <li><a href="/pages/register.html">Donate blood</a></li>
+          <li><a href="/pages/register.html?role=requester">Request blood</a></li>
+          <li><a href="/pages/register.html?role=organizer">Organize a camp</a></li>
+          <li><a href="/pages/login.html">Log in</a></li>
+        </ul>
+      </nav>
+      <div class="footer-notice">
+        <h2>Good to know</h2>
+        <p>Matching here is only a first step. Medical professionals must screen every donor and crossmatch the blood before donation.</p>
+        <p><strong>This is not an emergency service.</strong> In an emergency, contact your hospital directly.</p>
+      </div>
+      </div>
+      <div class="footer-line" aria-hidden="true"><svg viewBox="0 0 32 30" focusable="false"><path d="M16 26C2 17 4 5 11 5c4 0 5 4 5 4s1-4 5-4c7 0 9 12-5 21Z"/></svg></div>
+      <div class="footer-end">
+        <p>Every blood group. Every helping hand.</p>
+        <p>&copy; 2026 BloodLink. A university course project.</p>
+        <p class="footer-credit">Developed by <a href="https://github.com/sabbirOG" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 1.500a10.500 10.500 0 0 0-3.320 20.460c.52.1.72-.23.72-.5v-1.960c-2.920.63-3.540-1.240-3.540-1.240-.48-1.210-1.170-1.540-1.170-1.540-.95-.65.07-.64.07-.64 1.060.08 1.610 1.090 1.610 1.090.94 1.610 2.460 1.140 3.060.88.1-.68.37-1.140.67-1.410-2.330-.26-4.780-1.160-4.780-5.180 0-1.150.41-2.080 1.080-2.820-.11-.26-.47-1.330.1-2.780 0 0 .88-.28 2.890 1.080a10 10 0 0 1 5.260 0c2-1.360 2.880-1.080 2.880-1.080.58 1.450.22 2.520.11 2.780.67.74 1.080 1.670 1.080 2.820 0 4.030-2.460 4.920-4.800 5.180.38.33.71.97.71 1.950v2.890c0 .28.19.61.73.5A10.500 10.500 0 0 0 12 1.500Z" fill="currentColor"/></svg>sabbirOG<span class="visually-hidden"> on GitHub (opens in a new tab)</span></a></p>
+      </div>
     </footer>
     <div id="toast" role="status" aria-live="polite"></div>
   <nav id="public-mobile-nav" aria-label="Mobile site navigation"><a href="/" ><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg><span>Home</span></a><a href="/pages/register.html" ><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3C9 8 5 11 5 16a7 7 0 0 0 14 0c0-5-4-8-7-13Z"/></svg><span>Donate</span></a><a href="/pages/camps.html" ><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v15H3ZM7 3v6m10-6v6M3 11h18"/></svg><span>Camps</span></a><a href="/pages/login.html" ><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5"/></svg><span>Log in</span></a></nav>

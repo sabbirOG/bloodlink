@@ -17,33 +17,37 @@ const A = require("../services/auth"),
   T = require("../services/reports"),
   M = require("../services/admin"),
   W = require("../services/public");
-const { transaction } = require("../config/db");
-const { fail, eligibility } = require("../utils/domain"),
+const { fail } = require("../utils/domain"),
   env = require("../config/env");
 const router = express.Router();
-const authLimit = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 50,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: {
-    error: { message: "Too many authentication attempts. Try again later." },
-  },
-});
+const limiter = (options) =>
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      error: { message: "Too many attempts. Please try again in 15 minutes." },
+    },
+    ...options,
+  });
+// People on one campus or office network share an address, so successful logins do not count.
+const loginLimit = limiter({ limit: 50, skipSuccessfulRequests: true }),
+  registerLimit = limiter({ limit: 50 }),
+  passwordLimit = limiter({ limit: 10, keyGenerator: (req) => req.user.id });
 router.post(
   "/auth/register",
-  authLimit,
+  registerLimit,
   H((req) => A.register(B(V.register, req)), 201),
 );
 router.post(
   "/auth/login",
-  authLimit,
+  loginLimit,
   H((req) => A.login(B(V.login, req))),
 );
 router.post(
   "/auth/session",
   requireBrowserOrigin,
-  authLimit,
+  loginLimit,
   async (req, res) => {
     const { user, token } = await A.login(B(V.login, req));
     setSession(res, token);
@@ -86,6 +90,7 @@ router.put(
 );
 router.put(
   "/users/me/password",
+  passwordLimit,
   async (req, res) => {
     const result = await A.password(req.user, B(V.changePassword, req));
     clearSession(res);
@@ -108,7 +113,7 @@ router.get(
       c.push("d.blood_group=$" + p.length);
     }
     if (f.q) {
-      p.push("%" + f.q + "%");
+      p.push(R.contains(f.q));
       c.push("(u.name||' '||u.email||' '||u.phone) ILIKE $" + p.length);
     }
     if (f.available) c.push(f.available === "true" ? "d.available" : "NOT d.available");
@@ -120,7 +125,7 @@ router.get(
     return R.page(
       "SELECT u.id,u.name,u.phone,u.district,u.is_active,d.blood_group,d.available,d.last_donation_date,(d.last_donation_date IS NULL OR d.last_donation_date<=CURRENT_DATE-$1::int) eligible FROM users u JOIN donor_profiles d ON d.user_id=u.id WHERE " +
         c.join(" AND ") +
-        " ORDER BY u.name",
+        " ORDER BY u.name,u.id",
       p,
       P(req),
     );
@@ -160,7 +165,7 @@ router.get(
   roles("donor"),
   H((req) =>
     R.page(
-      "SELECT s.*,r.hospital_name,r.blood_group,r.district,r.required_date,r.status AS request_status FROM donation_responses s JOIN blood_requests r ON r.id=s.request_id WHERE s.donor_id=$1 ORDER BY s.created_at DESC",
+      "SELECT s.*,r.hospital_name,r.blood_group,r.district,r.required_date,r.status AS request_status FROM donation_responses s JOIN blood_requests r ON r.id=s.request_id WHERE s.donor_id=$1 ORDER BY s.created_at DESC,s.id",
       [req.user.id],
       P(req),
     ),
@@ -322,12 +327,12 @@ router.get(
       );
     if (req.user.role === "organizer")
       return R.one(
-        "SELECT (SELECT count(*)::int FROM blood_camps WHERE organizer_id=$1) total_camps,(SELECT count(*)::int FROM blood_camps WHERE organizer_id=$1 AND date>=CURRENT_DATE AND status='upcoming') upcoming_camps,(SELECT count(*)::int FROM camp_bookings b JOIN camp_slots s ON s.id=b.slot_id JOIN blood_camps c ON c.id=s.camp_id WHERE c.organizer_id=$1) total_bookings",
+        "SELECT (SELECT count(*)::int FROM blood_camps WHERE organizer_id=$1) total_camps,(SELECT count(*)::int FROM blood_camps WHERE organizer_id=$1 AND date>=CURRENT_DATE AND status='upcoming') upcoming_camps,(SELECT count(*)::int FROM camp_bookings b JOIN camp_slots s ON s.id=b.slot_id JOIN blood_camps c ON c.id=s.camp_id WHERE c.organizer_id=$1 AND b.status<>'cancelled') total_bookings",
         [req.user.id],
       );
     const matching = await Q.matchingRequests(
       req.user,
-      {},
+      { unanswered: true },
       { page: 1, limit: 1 },
     );
     return R.one(
@@ -367,34 +372,13 @@ router.put(
 );
 router.patch(
   "/admin/users/:id/status",
-  H((req) =>
-    transaction(async (db) => {
-      const uid = I(req),
-        { is_active } = B(
-          V.z.object({ is_active: V.z.boolean() }).strict(),
-          req,
-        );
-      fail(
-        uid === req.user.id,
-        400,
-        "You cannot deactivate your own admin account.",
-      );
-      const user = await R.userById(uid, db, true);
-      fail(!user, 404, "User not found.");
-      fail(
-        user.role === "admin",
-        403,
-        "Admin account status must be managed outside the public API.",
-      );
-      return R.publicUser(
-        await R.one(
-          "UPDATE users SET is_active=$2,token_version=token_version+1,updated_at=now() WHERE id=$1 RETURNING *",
-          [uid, is_active],
-          db,
-        ),
-      );
-    }),
-  ),
+  H((req) => {
+    const { is_active } = B(
+      V.z.object({ is_active: V.z.boolean() }).strict(),
+      req,
+    );
+    return M.setActive(req.user, I(req), is_active);
+  }),
 );
 router.put(
   "/admin/users/:id",
@@ -417,7 +401,9 @@ router.get(
 );
 router.patch(
   "/admin/requests/:id/verify",
-  H((req) => Q.verification(req.user, I(req), "verified")),
+  H((req) =>
+    Q.verification(req.user, I(req), "verified", "", V.decision.parse(req.body ?? {}).seen),
+  ),
 );
 router.patch(
   "/admin/requests/:id/reject",

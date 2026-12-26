@@ -18,7 +18,7 @@ const { pool } = require("../src/config/db"),
   migrate = require("../database/migrate"),
   app = require("../src/app"),
   R = require("../src/repositories");
-const { groups, compatible, today } = require("../src/utils/domain");
+const { groups, compatible, today, timeNow, daysFromToday } = require("../src/utils/domain");
 const password = "TestPassword!2026",
   tokens = {},
   users = {};
@@ -28,11 +28,7 @@ const api = (method, url, as, body) => {
   if (as) req = req.set("Authorization", "Bearer " + (tokens[as] || as));
   return body === undefined ? req : req.send(body);
 };
-const offset = (n) => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
+const offset = daysFromToday;
 async function fixture(
   name,
   role = "donor",
@@ -389,6 +385,10 @@ test("Acceptance, duplicate response, ownership and concurrent donation confirma
     (await api("get", "/donors/me", "workflow")).body.data.last_donation_date,
     null,
   );
+  const early = await api("patch", "/responses/" + s.body.data.id + "/confirm-donation", "requester", { donation_date: today() });
+  assert.equal(early.status, 409);
+  assert.match(early.body.error.message, /admin must verify/);
+  await api("patch", "/admin/requests/" + r.id + "/verify", "admin");
   const confirmations = await Promise.all([
     api(
       "patch",
@@ -593,7 +593,7 @@ test("Camp and slot creation validates ownership, bounds and overlap", async () 
 test("Simultaneous bookings enforce capacity, duplicates and cancellation", async () => {
   await fixture("booka");
   await fixture("bookb");
-  const c = await newCamp(),
+  const c = await newCamp({ date: offset(3) }),
     s = await newSlot(c);
   const results = await Promise.all([
     api("post", "/slots/" + s.id + "/bookings", "booka"),
@@ -626,7 +626,7 @@ test("Simultaneous bookings enforce capacity, duplicates and cancellation", asyn
   );
 });
 test("Booking restrictions and cancelled camp propagation", async () => {
-  const c = await newCamp(),
+  const c = await newCamp({ date: offset(3) }),
     s = await newSlot(c, 5);
   for (const n of ["recent", "unavailable"])
     assert.equal(
@@ -654,8 +654,9 @@ test("Booking restrictions and cancelled camp propagation", async () => {
 });
 test("Attendance alone is not a donation; actual recording updates history exactly once", async () => {
   await fixture("campdonor");
-  const c = await newCamp(),
-    s = await newSlot(c);
+  // The last slot of the day is still open whenever the tests run.
+  const c = await newCamp({ start_time: "00:00", end_time: "23:59" }),
+    s = await newSlot(c, 1, "23:00", "23:59");
   const b = (await api("post", "/slots/" + s.id + "/bookings", "campdonor"))
     .body.data;
   assert.equal(
@@ -920,13 +921,187 @@ test("Visitors see camps and verified requests without private details", async (
   const camps = (await api("get", "/public/camps?district=Khulna")).body.data;
   assert.equal(camps.length, 1);
   assert.equal(camps[0].places_left, 4);
-  assert.deepEqual(Object.keys(camps[0]).sort(), ["date", "description", "district", "end_time", "name", "places_left", "start_time", "venue"]);
+  assert.deepEqual(Object.keys(camps[0]).sort(), ["date", "description", "district", "end_time", "name", "places_left", "slots", "start_time", "venue"]);
   await api("patch", "/camps/" + camp.id + "/cancel", "organizer");
   assert.equal((await api("get", "/public/camps?district=Khulna")).body.data.length, 0);
 
   assert.deepEqual((await api("get", "/public/compatibility")).body.data, compatible);
   for (const path of ["/camps", "/requests", "/donors", "/admin/overview"])
     assert.equal((await api("get", path)).status, 401, path);
+});
+test("A finished time slot cannot be booked and is not counted as free", async () => {
+  await fixture("lateslot");
+  const c = await newCamp({ district: "Sylhet", start_time: "00:00", end_time: "23:59" });
+  const over = await newSlot(c, 3, "00:00", "00:01"), open = await newSlot(c, 2, "23:00", "23:59");
+  const late = await api("post", "/slots/" + over.id + "/bookings", "lateslot");
+  if (timeNow() >= "00:01:00") {
+    assert.equal(late.status, 409);
+    assert.match(late.body.error.message, /already ended/);
+    const [camp] = (await api("get", "/public/camps?district=sylhet")).body.data;
+    assert.equal(camp.places_left, 2);
+    assert.equal(camp.slots, 2);
+  }
+  assert.equal((await api("post", "/slots/" + open.id + "/bookings", "lateslot")).status, 201);
+});
+test("A camp that donors have attended can be completed but not cancelled", async () => {
+  await fixture("visitor");
+  const c = await newCamp({ start_time: "00:00", end_time: "23:59" }), s = await newSlot(c, 1, "23:00", "23:59");
+  const b = (await api("post", "/slots/" + s.id + "/bookings", "visitor")).body.data;
+  await api("patch", "/bookings/" + b.id + "/record-donation", "organizer", { attended: true, donated: true, donation_date: today() });
+  assert.equal((await api("patch", "/camps/" + c.id + "/cancel", "organizer")).status, 409);
+  assert.equal((await api("patch", "/camps/" + c.id + "/complete", "organizer")).status, 200);
+});
+test("Camps still to come are listed soonest first", async () => {
+  await newCamp({ name: "Later camp", district: "Barishal", date: offset(9) });
+  await newCamp({ name: "Sooner camp", district: "Barishal", date: offset(2) });
+  const names = async (query) => (await api("get", "/camps?district=Barishal" + query, "group0")).body.data.map((c) => c.name);
+  assert.deepEqual(await names("&status=upcoming"), ["Sooner camp", "Later camp"]);
+  assert.deepEqual(await names(""), ["Later camp", "Sooner camp"]);
+});
+test("Unusual text and dates get a clear answer, never a server error", async () => {
+  const profile = { name: "Bad\u0000name", phone: "01712345678", district: "Dhaka" };
+  assert.equal((await api("put", "/users/me", "requester", profile)).status, 400);
+  assert.equal((await api("get", "/admin/users?q=%00", "admin")).status, 400);
+  assert.equal((await api("get", "/admin/users?q=%25", "admin")).body.pagination.total, 0);
+  assert.equal((await api("get", "/admin/users?q=_", "admin")).body.pagination.total, 0);
+  for (const required_date of [offset(-1), offset(366), "9999-12-31"])
+    assert.equal((await api("post", "/requests", "requester", requestBody({ required_date }))).status, 400, required_date);
+  const again = await api("post", "/auth/register", null, { name: "Again", email: "requester@example.test", password, role: "requester", phone: "01712345678", district: "Dhaka" });
+  assert.equal(again.status, 409);
+  assert.match(again.body.error.message, /email already exists/);
+  const large = await api("post", "/auth/login", null, { email: "a@example.test", password: "x".repeat(40000) });
+  assert.equal(large.status, 413);
+});
+test("District spellings and phone numbers are saved in one form", async () => {
+  const saved = async (over) => api("put", "/users/me", "group7", { name: "Group Seven", phone: "01712345678", district: "Dhaka", ...over });
+  assert.equal((await saved({ district: " chittagong " })).body.data.district, "Chattogram");
+  assert.equal((await saved({ district: "Cox’s bazar" })).body.data.district, "Cox's Bazar");
+  assert.equal((await saved({ phone: "+880 1812-345678" })).body.data.phone, "01812345678");
+  assert.equal((await saved({ phone: "(02) 55668200" })).body.data.phone, "0255668200");
+  for (const phone of ["0--------", "0171234567", "00000000"]) assert.equal((await saved({ phone })).status, 400, phone);
+  const unknown = await saved({ district: "Atlantis" });
+  assert.equal(unknown.status, 400);
+  assert.match(unknown.body.error.details[0].message, /64 districts/);
+  await saved({});
+});
+test("The district migration joins old spellings", async () => {
+  const old = await fixture("oldspelling", "donor", "B+", "Chittagong");
+  await fixture("oldcase", "donor", "B+", "cox's bazar");
+  await pool.query("DELETE FROM schema_migrations WHERE name='002_district_names.sql'");
+  await migrate();
+  const rows = (await pool.query("SELECT name,district FROM users WHERE name LIKE 'old%' ORDER BY name")).rows;
+  assert.deepEqual(rows.map((r) => r.district), ["Cox's Bazar", "Chattogram"]);
+  assert.ok(old.id);
+});
+test("The browser suggests the same districts the server accepts", async () => {
+  const { districts } = require("../src/utils/districts");
+  const script = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../client/assets/js/app.js"), "utf8");
+  const list = /const districts = (\[[^\]]*\]);/.exec(script)[1];
+  assert.deepEqual(require("node:vm").runInNewContext(list + ".slice()").join(), districts.join());
+});
+test("Donor names and phone numbers wait for an admin's verification", async () => {
+  const donor = await fixture("private", "donor", "O-", "Rangpur");
+  const r = await newRequest({ district: "Rangpur" });
+  const donors = async (as) => (await api("get", "/requests/" + r.id + "/matching-donors", as)).body.data;
+  const phones = async () => (await api("get", "/requests/" + r.id + "/responses", "requester")).body.data.map((s) => s.phone);
+  assert.deepEqual((await donors("requester")).map((d) => [d.id, d.name]), [[donor.id, null]]);
+  assert.equal((await donors("admin"))[0].name, "private");
+  await api("post", "/requests/" + r.id + "/responses", "private", { status: "accepted" });
+  assert.deepEqual(await phones(), [null]);
+  await api("patch", "/admin/requests/" + r.id + "/verify", "admin");
+  assert.equal((await donors("requester"))[0].name, "private");
+  assert.deepEqual(await phones(), ["01712345678"]);
+  await api("patch", "/requests/" + r.id + "/close", "requester");
+  assert.deepEqual(await phones(), [null]);
+});
+test("A donor cannot collect contact numbers by accepting many requests", async () => {
+  await fixture("collector", "donor", "O-", "Rajshahi");
+  const accept = (id) => api("post", "/requests/" + id + "/responses", "collector", { status: "accepted" });
+  const made = [];
+  for (let i = 0; i < 6; i++) made.push(await newRequest({ district: "Rajshahi" }));
+  // Neither cancelling nor declining after reading the number makes room for more.
+  for (const [i, r] of made.slice(0, 5).entries()) {
+    const s = await accept(r.id);
+    assert.equal(s.status, 201);
+    await api("patch", "/responses/" + s.body.data.id + (i % 2 ? "/decline" : "/cancel"), "collector");
+  }
+  assert.equal((await accept(made[5].id)).status, 409);
+  const declined = await api("post", "/requests/" + made[5].id + "/responses", "collector", { status: "declined" });
+  assert.equal(declined.status, 201);
+  assert.equal((await api("patch", "/responses/" + declined.body.data.id + "/accept", "collector")).status, 409);
+  const shown = (await api("get", "/donors/me/matching-requests", "collector")).body.data;
+  assert.deepEqual(shown.map((r) => r.id).sort(), [made[1].id, made[3].id, made[5].id].sort());
+  for (const r of made) await api("patch", "/requests/" + r.id + "/close", "requester");
+});
+test("An open request stays in the verification queue until an admin has checked it", async () => {
+  await fixture("firstbag", "donor", "O-", "Pabna");
+  const r = await newRequest({ district: "Pabna", bags: 2 });
+  const s = await api("post", "/requests/" + r.id + "/responses", "firstbag", { status: "accepted" });
+  assert.equal((await api("patch", "/responses/" + s.body.data.id + "/confirm-donation", "admin", { donation_date: today() })).status, 200);
+  const waiting = async () => (await api("get", "/admin/requests?verification=pending&limit=100", "admin")).body.data.find((x) => x.id === r.id);
+  assert.equal((await waiting()).status, "in_progress");
+  const seen = (await waiting()).updated_at;
+  await pool.query("UPDATE blood_requests SET updated_at=now()+interval '1 second' WHERE id=$1", [r.id]);
+  assert.equal((await api("patch", "/admin/requests/" + r.id + "/verify", "admin", { seen })).status, 409);
+  assert.equal((await api("patch", "/admin/requests/" + r.id + "/verify", "admin", { seen: (await waiting()).updated_at })).status, 200);
+  assert.equal(await waiting(), undefined);
+});
+test("A donation frees the donor's other commitments", async () => {
+  await fixture("generous", "donor", "O-", "Natore");
+  const first = await newRequest({ district: "Natore" }), second = await newRequest({ district: "Natore" });
+  const soon = await newCamp({ district: "Natore", date: offset(20) }), later = await newCamp({ district: "Natore", date: offset(130) });
+  const [a, b] = [await newSlot(soon), await newSlot(later)];
+  for (const slot of [a, b]) assert.equal((await api("post", "/slots/" + slot.id + "/bookings", "generous")).status, 201);
+  const accepted = await api("post", "/requests/" + first.id + "/responses", "generous", { status: "accepted" });
+  await api("post", "/requests/" + second.id + "/responses", "generous", { status: "accepted" });
+  await api("patch", "/admin/requests/" + first.id + "/verify", "admin");
+  assert.equal((await api("patch", "/responses/" + accepted.body.data.id + "/confirm-donation", "requester", { donation_date: today() })).status, 200);
+  const answers = (await api("get", "/donors/me/responses", "generous")).body.data;
+  assert.equal(answers.find((s) => s.request_id === first.id).status, "confirmed");
+  assert.equal(answers.find((s) => s.request_id === second.id).status, "cancelled");
+  const visits = (await api("get", "/bookings/me", "generous")).body.data;
+  assert.equal(visits.find((v) => v.slot_id === a.id).status, "cancelled");
+  assert.equal(visits.find((v) => v.slot_id === b.id).status, "booked");
+});
+test("Deactivated accounts no longer reach other people", async () => {
+  await fixture("gonerequester", "requester", null, "Feni");
+  await fixture("goneorganizer", "organizer", null, "Feni");
+  await fixture("gonedonor", "donor", "O-", "Feni");
+  await fixture("fenidonor", "donor", "O-", "Feni");
+  const setActive = (name, is_active) => api("patch", "/admin/users/" + users[name].id + "/status", "admin", { is_active });
+  const r = (await api("post", "/requests", "gonerequester", requestBody({ district: "Feni" }))).body.data;
+  await api("patch", "/admin/requests/" + r.id + "/verify", "admin");
+  const camp = (await api("post", "/camps", "goneorganizer", { name: "Feni camp", venue: "Town hall", district: "Feni", date: offset(4), start_time: "09:00", end_time: "12:00" })).body.data;
+  const slot = (await api("post", "/camps/" + camp.id + "/slots", "goneorganizer", { start_time: "09:00", end_time: "10:00", capacity: 1 })).body.data;
+  const publicCount = async (kind) => (await api("get", "/public/" + kind + "?district=Feni")).body.pagination.total;
+  assert.deepEqual([await publicCount("requests"), await publicCount("camps")], [1, 1]);
+
+  assert.equal((await api("post", "/slots/" + slot.id + "/bookings", "gonedonor")).status, 201);
+  assert.equal((await api("post", "/slots/" + slot.id + "/bookings", "fenidonor")).status, 409);
+  await setActive("gonedonor", false);
+  assert.equal((await api("post", "/slots/" + slot.id + "/bookings", "fenidonor")).status, 201);
+
+  await setActive("gonerequester", false);
+  await setActive("goneorganizer", false);
+  assert.deepEqual([await publicCount("requests"), await publicCount("camps")], [0, 0]);
+  assert.equal((await api("get", "/donors/me/matching-requests", "fenidonor")).body.pagination.total, 0);
+  assert.equal((await api("post", "/requests/" + r.id + "/responses", "fenidonor", { status: "accepted" })).status, 409);
+  assert.equal((await api("get", "/camps?district=Feni", "fenidonor")).body.pagination.total, 0);
+  assert.equal((await api("get", "/camps?district=Feni", "admin")).body.pagination.total, 1);
+  assert.equal((await setActive("admin", false)).status, 400);
+});
+test("A password change needs the right current password and a new one", async () => {
+  await fixture("changer");
+  const change = (current_password, new_password) => api("put", "/users/me/password", "changer", { current_password, new_password });
+  assert.equal((await change("WrongPassword!1", "AnotherPassword!2")).status, 400);
+  assert.equal((await change(password, password)).status, 400);
+  assert.equal((await change(password, "AnotherPassword!2")).status, 200);
+  assert.equal((await api("get", "/auth/me", "changer")).status, 401);
+});
+test("The database and the application agree on today", async () => {
+  const { rows } = await pool.query("SELECT CURRENT_DATE AS date,to_char(LOCALTIME,'HH24:MI') AS time");
+  assert.equal(rows[0].date, today());
+  assert.equal(rows[0].time, timeNow().slice(0, 5));
 });
 test("Password change and logout revoke JWTs", async () => {
   await fixture("sessions");

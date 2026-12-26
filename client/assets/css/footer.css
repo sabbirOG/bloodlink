@@ -1,0 +1,41 @@
+/* Footer of the public pages: dark like the homepage menu, with the camp's awning along the top. */
+.site-footer { position: relative; padding: 78px clamp(24px, 5vw, 76px) 26px; background: #282726 url("/assets/images/awning.svg?v=3") repeat-x center -6px / 84px 38px; color: #d5cdc9; font: 400 14px/1.7 "DM Sans", Arial, sans-serif; }
+.site-footer a { color: inherit; text-decoration: none; }
+.site-footer p { margin: 0; }
+.footer-main { display: grid; grid-template-columns: 1.5fr .8fr .9fr 1.5fr; gap: 40px clamp(28px, 4.5vw, 70px); max-width: 1240px; margin: 0 auto; }
+.site-footer .footer-logo { display: inline-flex; align-items: center; gap: 10px; color: #fffdfb; font: 800 21px/1 Montserrat, "DM Sans", Arial, sans-serif; letter-spacing: -.6px; }
+.footer-logo svg { width: 38px; height: 38px; }
+.site-footer .footer-hand { margin: 10px 0 8px; color: #fffdfb; font: 600 27px/1.2 Caveat, "Segoe Print", cursive; }
+.footer-brand > p:not(.footer-hand) { max-width: 270px; }
+.site-footer .footer-button { display: inline-flex; align-items: center; min-height: 44px; margin-top: 20px; padding: 0 24px; border-radius: 30px; background: #c91d32; color: #fff; font-weight: 700; transition: background .2s; }
+.site-footer .footer-button:hover { background: #e0263d; }
+.site-footer h2 { margin: 0 0 12px; color: #fffdfb; font: 700 15px/1.4 "DM Sans", Arial, sans-serif; letter-spacing: 0; }
+.site-footer ul { margin: 0; padding: 0; list-style: none; }
+.site-footer li a { display: inline-flex; align-items: center; min-height: 34px; transition: color .2s; }
+.site-footer li a:hover { color: #fffdfb; text-decoration: underline; text-decoration-color: #ff5a63; text-underline-offset: 5px; }
+.footer-notice p + p { margin-top: 10px; }
+.footer-notice strong { color: #fffdfb; }
+.site-footer a:focus-visible { outline: 2px solid #ff8a90; outline-offset: 4px; border-radius: 6px; }
+/* A blood line with a heart, like the one at the top of the homepage. */
+.footer-line { display: flex; align-items: center; gap: 12px; max-width: 1240px; margin: 38px auto 18px; }
+.footer-line::before, .footer-line::after { content: ""; flex: 1; height: 2.4px; border-radius: 2px; background: #c91d32; }
+.footer-line svg { width: 28px; fill: #c91d32; }
+.footer-end { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; max-width: 1240px; margin: 0 auto; font-size: 13px; }
+.footer-credit { display: flex; align-items: center; gap: 5px; }
+.site-footer .footer-credit a { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; color: #fffdfb; font-weight: 700; text-decoration: none; }
+.site-footer .footer-credit a:hover { text-decoration: underline; text-decoration-color: #ff5a63; text-underline-offset: 5px; }
+.footer-credit svg { width: 18px; height: 18px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 1000px) {
+  .footer-main { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  .site-footer { padding: 62px 24px 28px; background-size: 63px 28.5px; background-position-y: -4.5px; }
+  .footer-main { gap: 30px 20px; }
+  .footer-brand, .footer-notice { grid-column: 1 / -1; }
+  .site-footer li a { min-height: 44px; }
+  .footer-end { flex-direction: column; align-items: center; text-align: center; }
+  /* Room for the fixed menu at the bottom of the screen. */
+  body:not([data-page="home"]):has(#public-mobile-nav) .site-footer { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+}

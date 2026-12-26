@@ -46,7 +46,7 @@ function adminNav() {
 }
 async function adminPendingCount() {
   try {
-    const { pagination } = await api("/admin/requests?status=pending&limit=1");
+    const { pagination } = await api("/admin/requests?verification=pending&limit=1");
     const count = $("#dashboard-nav .nav-count");
     if (!count) return;
     count.textContent = pagination.total;
@@ -60,10 +60,8 @@ async function adminPendingCount() {
 /* Opens a section with filters already applied. */
 const adminLink = (view, filters, label, style = "secondary small") =>
   btn(label, "admin-open", view, 'data-query="' + esc(JSON.stringify(filters)) + '"', style);
-const adminDate = (v) =>
-  new Date(String(v).slice(0, 10) + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const adminMoment = (v) =>
-  new Date(v).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(v).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: zone });
 
 /* ---------- Overview ---------- */
 async function adminOverview(request) {
@@ -72,7 +70,7 @@ async function adminOverview(request) {
   const { counts: c, queue, camps, supply, activity } = overview.data;
 
   const attention = [
-    [c.to_verify, "Requests to verify", "requests", { status: "pending" }],
+    [c.to_verify, "Requests to verify", "requests", { verification: "pending" }],
     [c.critical_open, "Critical requests open", "requests", { scope: "open", urgency: "critical" }],
     [c.overdue_requests, "Requests past their date", "requests", { scope: "overdue" }],
     [c.camps_to_close, "Past camps to close", "camps", { scope: "overdue" }],
@@ -102,8 +100,8 @@ async function adminOverview(request) {
           (r) =>
             '<li><span class="blood">' + esc(r.blood_group) + '</span><div class="grow"><strong>' + esc(r.patient_name) + "</strong><small>" +
             esc(r.hospital_name) + ", " + esc(r.district) + " · " + r.bags + (r.bags === 1 ? " bag" : " bags") +
-            "</small><small>" + badge(r.urgency) + " " + (r.overdue ? '<b class="late">Was needed ' : "Needed ") + adminDate(r.required_date) + (r.overdue ? "</b>" : "") +
-            '</small></div><div class="actions">' + (r.overdue ? "" : btn("Verify", "verify", r.id, "", "small")) +
+            "</small><small>" + badge(r.urgency) + " " + (r.overdue ? '<b class="late">Was needed ' : "Needed ") + date(r.required_date) + (r.overdue ? "</b>" : "") +
+            '</small></div><div class="actions">' + (r.overdue ? "" : btn("Verify", "verify", r.id, 'data-seen="' + esc(r.updated_at) + '"', "small")) +
             btn("Review", "request-detail", r.id) + "</div></li>",
         )
         .join("") +
@@ -115,7 +113,7 @@ async function adminOverview(request) {
       camps
         .map(
           (camp) =>
-            '<li><div class="grow"><strong>' + esc(camp.name) + "</strong><small>" + adminDate(camp.date) + " · " + esc(camp.venue) +
+            '<li><div class="grow"><strong>' + esc(camp.name) + "</strong><small>" + date(camp.date) + " · " + esc(camp.venue) +
             "</small><small>" + camp.booked + " of " + camp.capacity + " places booked</small></div>" + btn("View", "camp-detail", camp.id) + "</li>",
         )
         .join("") +
@@ -142,11 +140,11 @@ async function adminOverview(request) {
     : '<p class="quiet">No activity yet.</p>';
 
   $("#workspace").innerHTML =
-    heading("Overview", new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), btn("＋ Create user", "new-user", "", "", "")) +
+    heading("Overview", new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: zone }), btn("＋ Create user", "new-user", "", "", "")) +
     '<section aria-label="Needs attention" class="attention-row">' + attention + "</section>" +
     '<section aria-label="Key figures" class="figures">' + figures + "</section>" +
     '<div class="admin-grid wide-left">' +
-    adminPanel("Waiting for verification", waiting, queue.length ? adminLink("requests", { status: "pending" }, "See all") : "") +
+    adminPanel("Waiting for verification", waiting, queue.length ? adminLink("requests", { verification: "pending" }, "See all") : "") +
     adminPanel("Upcoming camps", upcoming, btn("All camps", "nav", "camps")) +
     "</div>" +
     '<div class="admin-grid">' +
@@ -240,8 +238,8 @@ function adminToolbar() {
     '<select name="' + name + '" aria-label="' + label + '"><option value="">' + label + "</option>" +
     options.map(([v, t]) => '<option value="' + esc(v) + '"' + (query[name] === v ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
     "</select>";
-  const search = (hint) => '<input type="search" name="q" aria-label="' + hint + '" placeholder="' + hint + '" value="' + esc(query.q) + '">';
-  const district = '<input name="district" aria-label="District" placeholder="District" value="' + esc(query.district) + '">';
+  const search = (hint) => '<input type="search" name="q" aria-label="' + hint + '" placeholder="' + hint + '" maxlength="120" value="' + esc(query.q) + '">';
+  const district = '<input name="district" list="districts" maxlength="80" aria-label="District" placeholder="District" value="' + esc(query.district) + '">';
   const blood = pick("blood_group", "All blood groups", groups.map((g) => [g, g]));
   const named = (list) => list.map((v) => [v, title(v)]);
   const controls = {
@@ -249,6 +247,7 @@ function adminToolbar() {
       search("Search patient or hospital") + district + blood +
       pick("urgency", "Any urgency", named(["critical", "urgent", "normal"])) +
       pick("status", "All statuses", named(["pending", "verified", "in_progress", "completed", "closed", "rejected"])) +
+      pick("verification", "Checked or not", [["pending", "Not checked yet"], ["verified", "Verified"], ["rejected", "Rejected"]]) +
       pick("scope", "Any date", [["open", "Open and in date"], ["overdue", "Past required date"]]),
     camps:
       search("Search camp or venue") + district +
@@ -265,9 +264,8 @@ function adminToolbar() {
       pick("eligible", "Any eligibility", [["true", "Eligible"], ["false", "Waiting period"]]) +
       pick("available", "Any availability", [["true", "Available"], ["false", "Unavailable"]]),
   }[current];
-  const filtered = Object.entries(query).some(([k, v]) => k !== "page" && v);
   return '<form id="filters" class="toolbar">' + controls + '<button class="button secondary">Apply</button>' +
-    (filtered ? btn("Clear filters", "admin-clear", "", 'type="button"', "text") : "") + "</form>";
+    (filtered() ? btn("Clear filters", "clear-filters", "", 'type="button"', "text") : "") + "</form>";
 }
 /* Returns null for sections that use the shared table. */
 function adminRows(rows) {
@@ -281,12 +279,13 @@ function adminRows(rows) {
           esc(r.patient_name) + "<small>" + esc(r.hospital_name) + "</small>",
           '<span class="blood">' + esc(r.blood_group) + "</span>",
           esc(r.district),
-          adminDate(r.required_date) + (late ? '<small class="late">Past its date</small>' : ""),
-          r.fulfilled_bags + " / " + r.bags + " bags",
-          '<span class="badges">' + badge(r.status) + badge(r.urgency) + "</span>",
-          '<div class="actions">' + btn("Review →", "request-detail", r.id) + (r.status === "pending" && !late ? btn("Verify", "verify", r.id, "", "small") : "") + "</div>",
+          date(r.required_date) + (late ? '<small class="late">Past its date</small>' : ""),
+          r.fulfilled_bags + "\u00a0/\u00a0" + r.bags + "\u00a0bags",
+          '<span class="badges">' + badge(r.status) + badge(r.urgency) + (live && r.status !== "pending" && r.verification_status === "pending" ? badge("not_verified") : "") + "</span>",
+          '<div class="actions">' + btn("Review →", "request-detail", r.id) + (live && r.verification_status === "pending" && !late ? btn("Verify", "verify", r.id, 'data-seen="' + esc(r.updated_at) + '"', "small") : "") + "</div>",
         ];
       }),
+      emptyList(),
     );
   if (current === "users")
     return table(
@@ -295,10 +294,11 @@ function adminRows(rows) {
         esc(u.name) + "<small>" + esc(u.email) + "</small>",
         esc(title(u.role)),
         esc(u.district),
-        adminDate(u.created_at),
+        date(u.created_at),
         badge(u.is_active ? "active" : "deactivated"),
         manage(u.id),
       ]),
+      emptyList(),
     );
   if (current === "donors")
     return table(
@@ -307,11 +307,12 @@ function adminRows(rows) {
         esc(d.name) + "<small>" + esc(d.phone) + "</small>",
         '<span class="blood">' + esc(d.blood_group) + "</span>",
         esc(d.district),
-        d.last_donation_date ? adminDate(d.last_donation_date) : "Never",
+        d.last_donation_date ? date(d.last_donation_date) : "Never",
         badge(d.eligible ? "eligible" : "waiting"),
         d.is_active ? (d.available ? "Available" : "Unavailable") : badge("deactivated"),
         manage(d.id),
       ]),
+      emptyList(),
     );
   return null;
 }
@@ -326,7 +327,7 @@ async function adminReports(request) {
   ]);
   if (request !== navigation) return;
   const totals = ["Donors", "Eligible", "Available", "Requests", "Donations"];
-  const grouped = (rows) => rows.map((r) => [title(r.label), r.total_donors, r.eligible_donors, r.available_donors, r.blood_requests, r.completed_donations]);
+  const grouped = (rows) => rows.map((r) => [r.label, r.total_donors, r.eligible_donors, r.available_donors, r.blood_requests, r.completed_donations]);
   adminReportData = {
     monthly: [["Month", "Requests", "Donations", "Camps"], ...monthly.data.map((m) => [m.month, m.requests, m.donations, m.camps])],
     "blood-groups": [["Blood group", ...totals], ...grouped(blood.data)],
@@ -347,7 +348,7 @@ async function adminReports(request) {
 function adminDownload(key) {
   // Districts are typed by users, so stop spreadsheets from running them as formulas.
   const cell = (v) => {
-    const text = String(v), safe = /^[=@\t\r]|^[+-](?!\d)/.test(text) ? "'" + text : text;
+    const text = String(v), safe = typeof v !== "number" && /^[=+\-@\t\r]/.test(text) ? "'" + text : text;
     return '"' + safe.replaceAll('"', '""') + '"';
   };
   const csv = "\ufeff" + adminReportData[key].map((r) => r.map(cell).join(",")).join("\r\n");
@@ -378,11 +379,11 @@ async function adminUser(id) {
     ["Email", u.email],
     ["Phone", u.phone],
     ["District", u.district],
-    ["Joined", adminDate(u.created_at)],
+    ["Joined", date(u.created_at)],
     ...(u.role === "donor"
       ? [
           ["Blood group", u.blood_group],
-          ["Last donation", u.last_donation_date ? adminDate(u.last_donation_date) : "Never"],
+          ["Last donation", u.last_donation_date ? date(u.last_donation_date) : "Never"],
           ["Eligibility", u.message],
           ["Availability", u.available ? "Available to donate" : "Not available"],
         ]
@@ -412,10 +413,10 @@ function adminNewUser() {
       "admin-create",
       '<div class="grid two">' +
         select("role", "Role", ["donor", "requester", "organizer"], "donor") +
-        field("name", "Full name / Organization", "text", "", true, 'minlength="2" maxlength="120"') +
+        field("name", "Full name / Organization") +
         field("email", "Email", "email", "", true, 'autocomplete="off"') +
-        field("phone", "Phone", "tel", "", true, 'placeholder="01712345678"') +
-        field("district", "District", "text", "", true, 'minlength="2" maxlength="80"') +
+        field("phone", "Phone", "tel") +
+        field("district", "District") +
         '<div class="donor-only">' + select("blood_group", "Blood group", groups, "A+") + "</div>" +
         '<div class="donor-only">' + field("last_donation_date", "Last donation (leave empty if never)", "date", "", false, 'max="' + day() + '"') + "</div>" +
         "</div>" +
@@ -424,7 +425,10 @@ function adminNewUser() {
   );
   const f = $("#modal-body form");
   f.elements.role.addEventListener("change", () => {
-    for (const el of f.querySelectorAll(".donor-only")) el.hidden = f.elements.role.value !== "donor";
+    for (const el of f.querySelectorAll(".donor-only")) {
+      el.hidden = f.elements.role.value !== "donor";
+      el.querySelector("input, select").disabled = el.hidden;
+    }
   });
 }
 /* Handles admin-only buttons. Returns true when the click has been dealt with. */
@@ -433,8 +437,7 @@ async function adminAction(a, el) {
   if (a === "admin-open") {
     query = { ...JSON.parse(el.dataset.query), page: 1 };
     await go(id, false, true);
-  } else if (a === "admin-clear") await go(current);
-  else if (a === "admin-csv") adminDownload(id);
+  } else if (a === "admin-csv") adminDownload(id);
   else if (a === "admin-user") await adminUser(id);
   else if (a === "new-user") adminNewUser();
   else if (a === "admin-edit")

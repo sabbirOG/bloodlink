@@ -13,7 +13,7 @@ function sessionToken(req) {
 function browserOriginAllowed(req) {
   const origin = req.get("Origin");
   const site = req.get("Sec-Fetch-Site");
-  return (!origin || origin === env.origin) && (!site || ["same-origin", "none"].includes(site));
+  return (!origin || env.origins.includes(origin)) && (!site || ["same-origin", "none"].includes(site));
 }
 
 function requireBrowserOrigin(req, res, next) {

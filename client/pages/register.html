@@ -4,16 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#b92138" />
+    <meta name="description" content="Join BloodLink as a blood donor, a requester or hospital, or a donation camp organizer." />
     <title>
       Join the network | Blood Donation and Emergency Request Network
     </title>
     <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48 64x64" />
     <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" sizes="180x180" />
-    <link rel="stylesheet" href="/assets/css/style.css?v=3" />
-    <script src="/assets/js/app.js?v=5" defer></script>
-    <script src="/assets/js/register-art.js?v=3" defer></script>
-    <link rel="stylesheet" href="/assets/css/mobile.css?v=10"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;display=swap"><link rel="stylesheet" href="/assets/css/register-art.css?v=4"><link rel="stylesheet" href="/assets/css/transitions.css?v=1">
+    <link rel="stylesheet" href="/assets/css/style.css?v=6" />
+    <script src="/assets/js/app.js?v=10" defer></script>
+    <script src="/assets/js/donation-room.js?v=5" defer></script>
+    <link rel="stylesheet" href="/assets/css/mobile.css?v=13"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;display=swap"><link rel="stylesheet" href="/assets/css/donation-room.css?v=7"><link rel="stylesheet" href="/assets/css/auth-form.css?v=2"><link rel="stylesheet" href="/assets/css/footer.css?v=5"><link rel="stylesheet" href="/assets/css/transitions.css?v=1">
 </head>
   <body data-page="register">
     <header class="site-header">
@@ -44,10 +45,8 @@
       <section class="join-side">
         <p class="eyebrow">YOUR COMMUNITY NEEDS YOU</p>
         <h1>A little of you.<br /><em>A lot of hope.</em></h1>
-        <p class="lead">
-          Join as a donor, requester, or camp organizer. Start with a few
-          details.
-        </p>
+        <p class="lead">Join as a donor, requester or camp organizer.</p>
+        <ul class="join-points"><li>Free to join</li><li>Private by default</li><li>You choose when</li></ul>
         <div class="join-stick">
         <div class="join-art">
           <svg viewBox="0 0 600 392" fill="none" stroke-linecap="round" aria-hidden="true" focusable="false">
@@ -60,119 +59,101 @@
             <g class="nurse">
             <g class="leg"><path d="M302 290V376" stroke="#262524" stroke-width="21" /><path d="M302 290V376" stroke="#e2d6d1" stroke-width="15" /><path d="M298 384h8" stroke="#262524" stroke-width="15" /><path d="M298 384h8" stroke="#c91d32" stroke-width="9" /></g><g class="leg other"><path d="M330 290V376" stroke="#262524" stroke-width="21" /><path d="M330 290V376" stroke="#e2d6d1" stroke-width="15" /><path d="M328 384h8" stroke="#262524" stroke-width="15" /><path d="M328 384h8" stroke="#c91d32" stroke-width="9" /></g>
             <path d="M286 150c10-10 50-10 60 0 12 14 18 90 20 142H266c2-52 8-128 20-142Z" fill="#fffdfb" stroke="#262524" stroke-width="3" stroke-linejoin="round" /><path d="M301 144l15 26 15-26Z" fill="#c91d32" stroke="#262524" stroke-width="3" stroke-linejoin="round" /><path d="M316 172v118" stroke="#262524" stroke-width="2.4" />
-            <g class="nurse-head"><path d="M283 104c-4-46 70-46 66 0 0 16-6 28-10 34h-46c-4-6-10-18-10-34Z" fill="#262524" /><path d="M291 104c0 24 10 40 25 40s25-16 25-40c-14 0-26-4-32-12-4 6-10 11-18 12Z" fill="#fffdfb" stroke="#262524" stroke-width="3" stroke-linejoin="round" /><path d="M289 76c4-18 50-18 54 0l-4 12h-46Z" fill="#fffdfb" stroke="#262524" stroke-width="3" stroke-linejoin="round" /><path d="M316 68v13M309.5 74.500h13" stroke="#c91d32" stroke-width="4.5" stroke-linecap="butt" /><g transform="translate(316 113)" stroke="#262524"><g stroke-width="3.2"><path class="calm" d="M-9 0v4M9 0v4" /><path class="happy" d="M-13 3q4-6 8 0M5 3q4-6 8 0" /><path d="M-6 13q6 6 12 0" /></g></g></g>
+            <g class="nurse-head"><path d="M283 104c-4-46 70-46 66 0 0 16-6 28-10 34h-46c-4-6-10-18-10-34Z" fill="#262524" /><path d="M291 104c0 24 10 40 25 40s25-16 25-40c-14 0-26-4-32-12-4 6-10 11-18 12Z" fill="#fbe0cd" stroke="#262524" stroke-width="3" stroke-linejoin="round" /><g fill="#e8788a" fill-opacity=".45" stroke="none"><circle cx="301" cy="124" r="4"/><circle cx="331" cy="124" r="4"/></g><path d="M289 76c4-18 50-18 54 0l-4 12h-46Z" fill="#fffdfb" stroke="#262524" stroke-width="3" stroke-linejoin="round" /><path d="M316 68v13M309.5 74.500h13" stroke="#c91d32" stroke-width="4.5" stroke-linecap="butt" /><g transform="translate(316 113)" stroke="#262524"><g stroke-width="3.2"><path class="calm" d="M-9 0v4M9 0v4" /><path class="happy" d="M-13 3q4-6 8 0M5 3q4-6 8 0" /><path d="M-6 13q6 6 12 0" /></g></g></g>
             <g><rect x="348" y="186" width="44" height="56" rx="5" fill="#c91d32" stroke="#262524" stroke-width="3" /><path d="M355 196h30v39h-30Z" fill="#fffdfb" /><path d="M360 206h20M360 214h20M360 222h13" stroke="#262524" stroke-width="2" /><path d="M362 186h16" stroke="#262524" stroke-width="7" /></g><path d="M345 162Q368 190 352 218" stroke="#262524" stroke-width="21" /><path d="M345 162Q368 190 352 218" stroke="#fffdfb" stroke-width="15" />
             </g>
             <g stroke="#262524" stroke-width="4"><path d="M176 300V372M404 300V372M176 346H404" /><circle cx="176" cy="380" r="8" fill="#fffdfb" /><circle cx="404" cy="380" r="8" fill="#fffdfb" /></g>
             <path d="M66 196 172 288" stroke="#262524" stroke-width="30" /><path d="M66 196 172 288" stroke="#ffdfe3" stroke-width="24" /><path d="M172 288H416" stroke="#262524" stroke-width="26" /><path d="M172 288H416" stroke="#ffdfe3" stroke-width="20" /><path d="M58 168 86 198" stroke="#262524" stroke-width="28" /><path d="M58 168 86 198" stroke="#fffdfb" stroke-width="22" />
             <path d="M214 256Q296 224 392 258" stroke="#262524" stroke-width="34" /><path d="M214 256Q296 224 392 258" stroke="#e2d6d1" stroke-width="28" /><path d="M400 262l5-20" stroke="#262524" stroke-width="21" /><path d="M400 262l5-20" stroke="#c91d32" stroke-width="15" /><path d="M208 252 138 206" stroke="#262524" stroke-width="56" /><path d="M208 252 138 206" stroke="#c91d32" stroke-width="50" />
             <g transform="translate(174 201) rotate(33) scale(.72)"><path class="beat" d="M0 7C-8-3-16 3-11 11L0 22C8 16 17 7 11 2 7-1 2 1 0 7Z" fill="#fffdfb" /></g>
-            <g transform="translate(103 160) rotate(-24)"><g class="donor-head"><path d="M-31 2C-36-42 36-42 31 2 30 16 22 26 12 30H-12C-22 26-30 16-31 2Z" fill="#262524" /><path d="M-24-2C-25 22-12 32 0 32S25 22 24-2C12-4 4-10 0-16-6-8-14-3-24-2Z" fill="#fffdfb" stroke="#262524" stroke-width="3" stroke-linejoin="round" /><g transform="translate(0 6)" stroke="#262524"><g stroke-width="3.2"><path class="calm" d="M-9 0v4M9 0v4" /><path class="happy" d="M-13 3q4-6 8 0M5 3q4-6 8 0" /><path d="M-6 13q6 6 12 0" /></g></g></g></g>
-            <circle class="ball" cx="254" cy="238" r="11" fill="#c91d32" stroke="#262524" stroke-width="3" /><path d="M150 216Q170 250 240 244" stroke="#262524" stroke-width="21" /><path d="M150 216Q170 250 240 244" stroke="#fffdfb" stroke-width="15" /><path d="M150 216 162 233" stroke="#262524" stroke-width="27" /><path d="M150 216 162 233" stroke="#c91d32" stroke-width="21" />
+            <g transform="translate(103 160) rotate(-24)"><g class="donor-head"><path d="M-31 2C-36-42 36-42 31 2 30 16 22 26 12 30H-12C-22 26-30 16-31 2Z" fill="#262524" /><path d="M-24-2C-25 22-12 32 0 32S25 22 24-2C12-4 4-10 0-16-6-8-14-3-24-2Z" fill="#f3cba9" stroke="#262524" stroke-width="3" stroke-linejoin="round" /><g stroke="#262524" stroke-width="2.4"><circle cx="-9.5" cy="8" r="7.5"/><circle cx="9.5" cy="8" r="7.5"/><path d="M-2 8h4"/></g><g transform="translate(0 6)" stroke="#262524"><g stroke-width="3.2"><path class="calm" d="M-9 0v4M9 0v4" /><path class="happy" d="M-13 3q4-6 8 0M5 3q4-6 8 0" /><path d="M-6 13q6 6 12 0" /></g></g></g></g>
+            <circle class="ball" cx="254" cy="238" r="11" fill="#c91d32" stroke="#262524" stroke-width="3" /><path d="M150 216Q170 250 240 244" stroke="#262524" stroke-width="21" /><path d="M150 216Q170 250 240 244" stroke="#f3cba9" stroke-width="15" /><path d="M150 216 162 233" stroke="#262524" stroke-width="27" /><path d="M150 216 162 233" stroke="#c91d32" stroke-width="21" />
             <g class="line"><path d="M187 243C186 300 214 340 290 342H452C478 342 491 330 491 312" stroke="#262524" stroke-width="8" /><path d="M187 243C186 300 214 340 290 342H452C478 342 491 330 491 312" stroke="#fffdfb" stroke-width="4.5" /><path class="flow" d="M187 243C186 300 214 340 290 342H452C478 342 491 330 491 312" pathLength="100" stroke="#c91d32" stroke-width="4.5" />
             <path d="M180 233l13 3-3 17-13-3Z" fill="#fffdfb" stroke="#262524" stroke-width="2.4" stroke-linejoin="round" /></g>
-            <g class="nurse"><path d="M289 162Q258 186 212 226" stroke="#262524" stroke-width="21" /><path d="M289 162Q258 186 212 226" stroke="#fffdfb" stroke-width="15" /><circle cx="207" cy="230" r="8" fill="#fffdfb" stroke="#262524" stroke-width="3" /></g>
+            <g class="nurse"><path d="M289 162Q258 186 212 226" stroke="#262524" stroke-width="21" /><path d="M289 162Q258 186 212 226" stroke="#fffdfb" stroke-width="15" /><circle cx="207" cy="230" r="8" fill="#fbe0cd" stroke="#262524" stroke-width="3" /></g>
             <g class="bag"><g transform="translate(424 82) scale(.56)" stroke="#262524" stroke-width="4.6" stroke-linejoin="round"><path d="M120 10v48" /><path d="M88 13h13v75H88zM139 13h13v75h-13z" fill="#fffdfb" /><path d="M89 48h11v40H89zM140 62h11v26h-11z" fill="#c91d32" /><path d="M67 94h106v14H67z" fill="#fffdfb" /><circle cx="120" cy="58" r="8" fill="#fffdfb" /><path d="M116 390v20h10v-20" fill="#fffdfb" /><path d="M81 109c0 20-39 19-39 48v211c0 15 10 25 25 25h121c16 0 27-11 27-27V155c0-28-36-27-36-46" fill="#fffdfb" /><path d="M91 108c0 22-33 17-33 45v204c0 13 9 22 22 22h101c13 0 22-10 22-23V153c0-28-32-24-32-45Z" fill="#fffdfb" /><g clip-path="url(#join-liquid)" stroke="none"><g class="level"><path class="wave" d="M33 156q16-5 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0v219H33Z" fill="#c91d32" /></g></g><path d="M78 214h103v96H78z" fill="#fffdfb" /><text class="group" x="129.5" y="277" text-anchor="middle" fill="#262524" stroke="none">A+</text></g></g>
             <g stroke="#262524" stroke-width="2.4" stroke-linejoin="round" fill="#fffdfb"><g transform="translate(118 92) scale(.8)"><path class="spark" d="M0 7C-8-3-16 3-11 11L0 22C8 16 17 7 11 2 7-1 2 1 0 7Z" /></g><g transform="translate(377 116) scale(.7)"><path class="spark late" d="M0 7C-8-3-16 3-11 11L0 22C8 16 17 7 11 2 7-1 2 1 0 7Z" /></g></g>
             <path class="ground" d="M4 390H596" stroke="#262524" stroke-width="3.4" />
           </svg>
           <p class="caption">Fill in your details, fill the bag.</p>
-          <button type="button">Pause animation</button>
         </div>
         </div>
       </section>
-      <section class="card auth-card">
+      <section class="card auth-card join-card">
         <h2>Join the network</h2>
-        <form id="register-form">
-          <label
-            >I’m joining as<select name="role">
-              <option value="donor">Blood donor</option>
-              <option value="requester">Requester / Hospital</option>
-              <option value="organizer">Camp organizer</option>
-            </select></label
-          ><label
-            >Full name / Organization<input
-              name="name"
-              maxlength="120"
-              autocomplete="name"
-              required
-              minlength="2"
-          /></label>
-          <div class="grid two">
-            <label
-              >Email<input
-                type="email"
-                name="email"
-                autocomplete="email"
-                required /></label
-            ><label
-              >Phone<input
-                name="phone"
-                autocomplete="tel"
-                placeholder="01712345678"
-                required
-            /></label>
+        <p class="join-login">Already a member? <a href="/pages/login.html">Log in</a></p>
+        <noscript><p class="notice noscript">This page needs JavaScript. Please turn it on in your browser and reload.</p></noscript>
+        <form id="register-form" method="post">
+          <fieldset class="roles">
+            <legend>I’m joining as</legend>
+            <label><input type="radio" name="role" value="donor" checked /><svg viewBox="0 0 48 48" fill="none" stroke="#262524" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M24 5C16 17 10 23 10 31a14 14 0 0 0 28 0c0-8-6-14-14-26Z" fill="#c91d32"/><path d="M24 38c-7-5-7-11-3-11 2 0 3 2 3 2s1-2 3-2c4 0 4 6-3 11Z" fill="#fffdfb" stroke="none"/></svg><span>Donor<small>Give blood</small></span></label>
+            <label><input type="radio" name="role" value="requester" /><svg viewBox="0 0 48 48" fill="none" stroke="#262524" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 42V15h32v27Z" fill="#fffdfb"/><path d="M4 42h40M20 42v-9h8v9"/><path d="M15 15V6h18v9" fill="#ffdfe3"/><path d="M24 7.500v6M21 10.500h6" stroke="#c91d32" stroke-width="2.800"/><path d="M14 22h4M22 22h4M30 22h4M14 29h3M31 29h3"/></svg><span>Requester<small>Patient or hospital</small></span></label>
+            <label><input type="radio" name="role" value="organizer" /><svg viewBox="0 0 48 48" fill="none" stroke="#262524" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 21v21M38 21v21M5 42h38"/><path d="M11 8h26l7 13H4Z" fill="#c91d32"/><path d="M19.500 8 18 21h12L28.500 8Z" fill="#fffdfb"/><path d="M4 21q3.500 6 7 0t7 0 6 0 6 0 7 0 7 0"/><path d="M18 42v-9h12v9" fill="#ffdfe3"/></svg><span>Organizer<small>Run a camp</small></span></label>
+          </fieldset>
+          <div class="form-grid">
+            <label><span id="name-label">Full name</span><input name="name" autocomplete="name" minlength="2" maxlength="120" required /></label>
+            <label>Phone<input name="phone" type="tel" autocomplete="tel" placeholder="01712345678" maxlength="20" required /></label>
+            <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required /></label>
+            <label>District<input name="district" placeholder="e.g. Dhaka" minlength="2" maxlength="80" required /></label>
+            <fieldset class="blood-groups donor-only">
+              <legend>Blood group</legend>
+              <label><input type="radio" name="blood_group" value="A+" required /><span>A+</span></label>
+              <label><input type="radio" name="blood_group" value="A-" required /><span>A-</span></label>
+              <label><input type="radio" name="blood_group" value="B+" required /><span>B+</span></label>
+              <label><input type="radio" name="blood_group" value="B-" required /><span>B-</span></label>
+              <label><input type="radio" name="blood_group" value="AB+" required /><span>AB+</span></label>
+              <label><input type="radio" name="blood_group" value="AB-" required /><span>AB-</span></label>
+              <label><input type="radio" name="blood_group" value="O+" required /><span>O+</span></label>
+              <label><input type="radio" name="blood_group" value="O-" required /><span>O-</span></label>
+            </fieldset>
+            <label class="donor-only">Last donation<input name="last_donation_date" type="date" /><small>Optional. Leave blank if never.</small></label>
+            <label class="password-field">Password<input name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password" required /><small>Use at least 10 characters.</small></label>
           </div>
-          <label
-            >District<input
-              name="district"
-              placeholder="e.g. Dhaka"
-              required
-              minlength="2"
-              maxlength="80"
-          /></label>
-          <div id="donor-fields" class="grid two">
-            <label
-              >Blood group<select name="blood_group">
-                <option>A+</option>
-                <option>A-</option>
-                <option>B+</option>
-                <option>B-</option>
-                <option>AB+</option>
-                <option>AB-</option>
-                <option>O+</option>
-                <option>O-</option>
-              </select></label
-            ><label
-              >Last donation date (optional)<input
-                name="last_donation_date"
-                type="date"
-              /><small>Leave blank if you have never donated.</small></label
-            >
-          </div>
-          <label
-            >Password<input
-              name="password"
-              type="password"
-              minlength="10"
-              maxlength="72"
-              autocomplete="new-password"
-              required
-            /><small>Use at least 10 characters.</small></label
-          >
           <div class="form-error" role="alert"></div>
-          <button class="button full">Create account ↗</button>
+          <button class="button full">Create account →</button>
         </form>
-        <div class="notice">
-          Eligibility and matching are preliminary. Medical professionals must
-          screen every donor and confirm clinical compatibility.
-        </div>
-        <p>Already a member? <a href="/pages/login.html">Log in</a></p>
+        <p class="join-note">Matching here is only a first step. Medical professionals screen every donor.</p>
       </section>
     </main>
-    <footer>
-      <a class="brand" href="/">♥ BloodLink</a>
-      <p>Blood Donation and Emergency Request Network</p>
-      <p>Every connection is a chance to help.</p>
-      <small
-        >Preliminary eligibility and red-cell matching only. Professional
-        medical screening and crossmatching are required before every donation.
-        This platform is not an emergency service.</small
-      >
-      <p>
-        <a href="/pages/about.html">About</a> ·
-        <a href="/pages/contact.html">Contact</a>
-      </p>
+    <footer class="site-footer">
+      <div class="footer-main">
+      <div class="footer-brand">
+        <a class="footer-logo" href="/"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5C16 18 10 24 10 32a14 14 0 0 0 28 0c0-8-6-14-14-27Z" fill="#c91d32" stroke="#fffdfb" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 39c-7-5-7-11-3-11 2 0 3 2 3 2s1-2 3-2c4 0 4 6-3 11Z" fill="#fffdfb"/></svg>BLOODLINK</a>
+        <p class="footer-hand">Give a little. Help a lot.</p>
+        <p>Connecting blood donors, patients and donation camps near you.</p>
+        <a class="footer-button" href="/pages/register.html">Become a donor</a>
+      </div>
+      <nav aria-label="Explore">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="/">Home</a></li>
+          <li><a href="/pages/camps.html">Donation camps</a></li>
+          <li><a href="/pages/requests.html">Blood needed</a></li>
+          <li><a href="/pages/about.html">About us</a></li>
+          <li><a href="/pages/contact.html">Contact</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Take part">
+        <h2>Take part</h2>
+        <ul>
+          <li><a href="/pages/register.html">Donate blood</a></li>
+          <li><a href="/pages/register.html?role=requester">Request blood</a></li>
+          <li><a href="/pages/register.html?role=organizer">Organize a camp</a></li>
+          <li><a href="/pages/login.html">Log in</a></li>
+        </ul>
+      </nav>
+      <div class="footer-notice">
+        <h2>Good to know</h2>
+        <p>Matching here is only a first step. Medical professionals must screen every donor and crossmatch the blood before donation.</p>
+        <p><strong>This is not an emergency service.</strong> In an emergency, contact your hospital directly.</p>
+      </div>
+      </div>
+      <div class="footer-line" aria-hidden="true"><svg viewBox="0 0 32 30" focusable="false"><path d="M16 26C2 17 4 5 11 5c4 0 5 4 5 4s1-4 5-4c7 0 9 12-5 21Z"/></svg></div>
+      <div class="footer-end">
+        <p>Every blood group. Every helping hand.</p>
+        <p>&copy; 2026 BloodLink. A university course project.</p>
+        <p class="footer-credit">Developed by <a href="https://github.com/sabbirOG" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 1.500a10.500 10.500 0 0 0-3.320 20.460c.52.1.72-.23.72-.5v-1.960c-2.920.63-3.540-1.240-3.540-1.240-.48-1.210-1.170-1.540-1.170-1.540-.95-.65.07-.64.07-.64 1.060.08 1.610 1.090 1.610 1.090.94 1.610 2.460 1.140 3.060.88.1-.68.37-1.140.67-1.410-2.330-.26-4.780-1.160-4.780-5.180 0-1.150.41-2.080 1.080-2.820-.11-.26-.47-1.330.1-2.780 0 0 .88-.28 2.890 1.080a10 10 0 0 1 5.260 0c2-1.360 2.880-1.080 2.880-1.080.58 1.450.22 2.520.11 2.780.67.74 1.080 1.670 1.080 2.820 0 4.030-2.460 4.920-4.800 5.180.38.33.71.97.71 1.950v2.890c0 .28.19.61.73.5A10.500 10.500 0 0 0 12 1.500Z" fill="currentColor"/></svg>sabbirOG<span class="visually-hidden"> on GitHub (opens in a new tab)</span></a></p>
+      </div>
     </footer>
     <div id="toast" role="status" aria-live="polite"></div>
   <nav id="public-mobile-nav" aria-label="Mobile site navigation"><a href="/" ><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg><span>Home</span></a><a href="/pages/register.html" aria-current="page"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3C9 8 5 11 5 16a7 7 0 0 0 14 0c0-5-4-8-7-13Z"/></svg><span>Donate</span></a><a href="/pages/camps.html" ><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v15H3ZM7 3v6m10-6v6M3 11h18"/></svg><span>Camps</span></a><a href="/pages/login.html" ><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5"/></svg><span>Log in</span></a></nav>

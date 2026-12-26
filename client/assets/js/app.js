@@ -3,7 +3,8 @@ let user = null,
   navigation = 0,
   current = "overview",
   query = { page: 1 },
-  detail = {};
+  detail = {},
+  opening = 0;
 const $ = (s, r = document) => r.querySelector(s),
   esc = (v) =>
     String(v ?? "").replace(
@@ -20,10 +21,35 @@ const $ = (s, r = document) => r.querySelector(s),
 const title = (s) =>
     String(s)
       .replaceAll("_", " ")
-      .replace(/\b\w/g, (c) => c.toUpperCase()),
-  day = () => new Date().toISOString().slice(0, 10),
-  date = (v) => (v ? String(v).slice(0, 10) : "Never");
+      .replace(/(^|[\s-])[a-z]/g, (c) => c.toUpperCase());
+/* Dates follow the calendar in Bangladesh, like the server, wherever the visitor's device is. */
+const zone = "Asia/Dhaka",
+  clock = new Intl.DateTimeFormat("sv-SE", { timeZone: zone, dateStyle: "short", timeStyle: "short" }),
+  day = () => clock.format(new Date()).slice(0, 10),
+  timeNow = () => clock.format(new Date()).slice(11, 16);
+/* Takes a calendar date ("2026-12-26") or a moment ("2026-12-25T20:10:00Z"). */
+function date(v) {
+  if (!v) return "Never";
+  const plain = /^\d{4}-\d{2}-\d{2}$/.test(v);
+  return new Date(plain ? v + "T00:00:00Z" : v).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: plain ? "UTC" : zone,
+  }).replaceAll(" ", "\u00a0"); // Keeps a date on one line in narrow columns.
+}
 const groups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+// Suggested while typing. The server accepts the same names (server/src/utils/districts.js).
+const districts = [
+  "Bagerhat", "Bandarban", "Barguna", "Barishal", "Bhola", "Bogura", "Brahmanbaria", "Chandpur",
+  "Chapainawabganj", "Chattogram", "Chuadanga", "Cox's Bazar", "Cumilla", "Dhaka", "Dinajpur", "Faridpur",
+  "Feni", "Gaibandha", "Gazipur", "Gopalganj", "Habiganj", "Jamalpur", "Jashore", "Jhalokathi",
+  "Jhenaidah", "Joypurhat", "Khagrachhari", "Khulna", "Kishoreganj", "Kurigram", "Kushtia", "Lakshmipur",
+  "Lalmonirhat", "Madaripur", "Magura", "Manikganj", "Meherpur", "Moulvibazar", "Munshiganj", "Mymensingh",
+  "Naogaon", "Narail", "Narayanganj", "Narsingdi", "Natore", "Netrokona", "Nilphamari", "Noakhali",
+  "Pabna", "Panchagarh", "Patuakhali", "Pirojpur", "Rajbari", "Rajshahi", "Rangamati", "Rangpur",
+  "Satkhira", "Shariatpur", "Sherpur", "Sirajganj", "Sunamganj", "Sylhet", "Tangail", "Thakurgaon",
+];
 const badge = (s) =>
   '<span class="badge ' + esc(s) + '">' + esc(title(s)) + "</span>";
 const btn = (text, action, id = "", extra = "", style = "secondary small") =>
@@ -38,12 +64,32 @@ const btn = (text, action, id = "", extra = "", style = "secondary small") =>
   ">" +
   text +
   "</button>";
+/* Only a hint that this browser may be logged in, so visitors do not cause a needless request.
+   The session itself is an HttpOnly cookie that scripts cannot read. */
+const signedIn = {
+  set(on) {
+    try {
+      if (on) localStorage.setItem("bloodlink-signed-in", "1");
+      else localStorage.removeItem("bloodlink-signed-in");
+    } catch {} // Storage can be switched off; logging in works without it.
+  },
+  get() {
+    try {
+      return localStorage.getItem("bloodlink-signed-in") === "1";
+    } catch {
+      return false;
+    }
+  },
+};
 function toast(text, error = false) {
   const t = $("#toast");
   t.textContent = text;
   t.className = (error ? "error " : "") + "visible";
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.className = ""), 5000);
+  // An open dialog covers the page, so the message has to be shown inside it.
+  const dialog = $("#modal");
+  (dialog?.open ? dialog : document.body).append(t);
 }
 async function api(url, method = "GET", data) {
   const r = await fetch("/api" + url, {
@@ -53,20 +99,24 @@ async function api(url, method = "GET", data) {
       "Content-Type": "application/json",
     },
     body: data === undefined ? undefined : JSON.stringify(data),
+  }).catch(() => {
+    throw Error("BloodLink cannot be reached. Check your internet connection and try again.");
   });
   const b = await r
     .json()
-    .catch(() => ({ error: { message: "Unable to read server response." } }));
+    .catch(() => ({ error: { message: "Something went wrong. Please try again." } }));
   if (!r.ok) {
     if (r.status === 401 && user) {
-      location.replace(loginPath(current));
+      signedIn.set(false);
+      location.replace(loginPath(current, "expired"));
     }
-    throw Error(
-      [
-        b.error?.message,
-        ...(b.error?.details || []).map((d) => d.field + ": " + d.message),
-      ].join(" "),
+    const details = (b.error?.details || []).map(
+      (d) => (d.field ? title(d.field) + ": " : "") + d.message.replace(/\.?$/, "."),
     );
+    throw Object.assign(Error(details.join(" ") || b.error?.message), {
+      status: r.status,
+      fields: b.error?.details || [],
+    });
   }
   return b;
 }
@@ -82,8 +132,33 @@ const field = (n, t, type = "text", v = "", required = true, attrs = "") =>
   '" ' +
   (required ? "required" : "") +
   " " +
+  (limits[n] || "") +
+  " " +
   attrs +
   "></label>";
+// The same limits the server checks, so a problem shows before anything is sent.
+const limits = {
+  name: 'minlength="2" maxlength="120"',
+  patient_name: 'minlength="2" maxlength="120" autocomplete="off"',
+  hospital_name: 'minlength="2" maxlength="160"',
+  hospital_address: 'minlength="2" maxlength="300"',
+  venue: 'minlength="2" maxlength="240"',
+  district: 'maxlength="80" list="districts" autocomplete="off"',
+  phone: 'maxlength="20" placeholder="01712345678"',
+  contact_phone: 'maxlength="20" placeholder="01712345678"',
+};
+/* The browser offers the district names while the visitor types. */
+function districtList() {
+  if ($("#districts")) return;
+  const options = document.createElement("datalist");
+  options.id = "districts";
+  options.innerHTML = districts.map((d) => '<option value="' + esc(d) + '">').join("");
+  document.body.append(options);
+  for (const input of document.querySelectorAll('input[name="district"]')) {
+    input.setAttribute("list", "districts");
+    input.autocomplete = "off";
+  }
+}
 const select = (n, t, options, v) =>
   "<label>" +
   t +
@@ -112,11 +187,19 @@ const form = (kind, html, id = "") =>
   html +
   '<div class="form-error" role="alert"></div><button class="button">Save changes →</button></form>';
 function modal(t, html) {
-  $("#modal-title").textContent = t;
+  const dialog = $("#modal"), heading = $("#modal-title"), changed = !dialog.open || heading.textContent !== t;
+  heading.textContent = t;
   $("#modal-body").innerHTML = '<div class="form-error" role="alert" hidden></div>' + html;
-  if (!$("#modal").open) $("#modal").showModal();
+  if (!dialog.open) dialog.showModal();
+  if (!changed) return;
+  dialog.scrollTop = 0;
+  // Start in the first field of a form (not on phones, where the keyboard would cover it).
+  const first = $("#modal-body form :is(input, select, textarea)");
+  (first && matchMedia("(pointer: fine)").matches ? first : heading).focus({ preventScroll: true });
 }
-function table(head, rows) {
+const emptyBox = (name, text, action = "") =>
+  '<div class="empty"><p class="empty-title">' + name + "</p><p>" + text + "</p>" + action + "</div>";
+function table(head, rows, empty = "") {
   return rows.length
     ? '<div class="table-wrap"><table role="table"><thead><tr role="row">' +
         head.map((h) => '<th scope="col">' + esc(h) + "</th>").join("") +
@@ -128,13 +211,14 @@ function table(head, rows) {
           )
           .join("") +
         "</tbody></table></div>"
-    : '<div class="empty"><h3>Nothing here yet.</h3><p>Records will appear here as your community gets involved.</p></div>';
+    : empty || emptyBox("Nothing here yet.", "Records will appear here as your community gets involved.");
 }
 function pager(p, action = "page", extra = "") {
   return (
     '<div class="pagination"><span>' +
     p.total +
-    " records · Page " +
+    (p.total === 1 ? " record" : " records") +
+    " · Page " +
     p.page +
     " / " +
     Math.max(1, p.pages) +
@@ -170,7 +254,7 @@ const details = (v, keys) =>
         "<div><dt>" +
         esc(title(k)) +
         "</dt><dd>" +
-        esc(v[k] ?? "—") +
+        esc(!v[k] && v[k] !== 0 ? "—" : /date$/.test(k) ? date(v[k]) : /_time$/.test(k) ? v[k].slice(0, 5) : v[k]) +
         "</dd></div>",
     )
     .join("") +
@@ -254,22 +338,26 @@ const heading = (t, s, a = "") =>
 function knownSection(value) {
   return Object.values(tabs).some(items => items.some(([id]) => id === value));
 }
-function loginPath(section) {
-  return "/pages/login.html" + (knownSection(section) && section !== "overview" ? "?next=" + section : "");
+function loginPath(section, reason = "") {
+  const p = new URLSearchParams();
+  if (knownSection(section) && section !== "overview") p.set("next", section);
+  if (reason) p.set(reason, "1");
+  return "/pages/login.html" + (p.size ? "?" + p : "");
 }
 function currentSection() {
   const section = location.hash.slice(1);
   return tabs[user.role].some(([id]) => id === section) ? section : "overview";
 }
-async function go(view, reset = true, push = false) {
+/* focus: where the keyboard continues after the page has been redrawn. */
+async function go(view, reset = true, push = false, focus = "#workspace") {
   const request = ++navigation;
   current = view;
-  const target = location.pathname + (view === "overview" ? "" : "#" + view);
-  if (location.pathname + location.search + location.hash !== target) {
-    if (push) history.pushState(null, "", target);
-    else history.replaceState(null, "", target);
-  }
   if (reset) query = { page: 1 };
+  // Filters and page number are kept in the history, so Back and Reload return to the same list.
+  const target = location.pathname + (view === "overview" ? "" : "#" + view);
+  if (push && location.pathname + location.search + location.hash !== target) history.pushState({ query }, "", target);
+  else history.replaceState({ query }, "", target);
+  document.title = tabs[user.role].find(([id]) => id === view)[1] + " | BloodLink";
   nav();
   $("#workspace").innerHTML =
     '<p class="loading" role="status">Loading ' + esc(title(view)) + "…</p>";
@@ -282,9 +370,12 @@ async function go(view, reset = true, push = false) {
   } catch (e) {
     if (request !== navigation) return;
     $("#workspace").innerHTML =
-      '<div class="error-panel" role="alert">' + esc(e.message) + "</div>";
+      '<div class="error-panel" role="alert"><p>' + esc(e.message) + "</p>" +
+      '<div class="actions">' + btn("Try again", "retry") + (filtered() ? btn("Clear filters", "clear-filters") : "") + "</div></div>";
   }
+  if (request === navigation && focus && !$("#modal").open) $(focus)?.focus({ preventScroll: true });
 }
+const filtered = () => Object.entries(query).some(([k, v]) => k !== "page" && v);
 async function overview(request) {
   const [stats, me] = await Promise.all([api("/dashboard"), api("/auth/me")]);
   if (request !== navigation) return;
@@ -292,7 +383,7 @@ async function overview(request) {
   nav();
   let html =
     heading(
-      "Welcome back, " + user.name.split(" ")[0] + ".",
+      "Welcome back, " + user.name + ".",
       "Here’s what’s happening in your network today.",
     ) +
     '<div class="stats">' +
@@ -309,9 +400,9 @@ async function overview(request) {
     "</div>";
   if (user.role === "donor")
     html +=
-      '<section class="eligibility-panel"><div><h3>' +
+      '<section class="eligibility-panel"><div><h2 class="card-title">' +
       badge(user.eligible ? "eligible" : "ineligible") +
-      " Your donation readiness</h3><p>" +
+      " Your donation readiness</h2><p>" +
       esc(user.message) +
       "</p><p>Last donation: " +
       date(user.last_donation_date) +
@@ -327,9 +418,9 @@ async function overview(request) {
         ? "camps"
         : "requests";
   html +=
-    '<div class="grid two"><article class="card"><div class="feature-icon">♥</div><h3>Your next connection starts here.</h3><p class="helper">Explore your community, coordinate donation opportunities, and keep an accurate record of every completed donation.</p>' +
-    btn("Open " + title(target) + " →", "nav", target, "", "") +
-    '</article><article class="card"><h3>Clear records. Thoughtful care.</h3><p class="helper">An accepted response or camp booking does not count as a donation. Record actual donations only after they take place.</p>' +
+    '<div class="grid two"><article class="card"><div class="feature-icon">♥</div><h2 class="card-title">Your next connection starts here.</h2><p class="helper">Explore your community, coordinate donation opportunities, and keep an accurate record of every completed donation.</p>' +
+    btn("Open " + tabs[user.role].find(([id]) => id === target)[1].toLowerCase() + " →", "nav", target, "", "") +
+    '</article><article class="card"><h2 class="card-title">Clear records. Thoughtful care.</h2><p class="helper">An accepted response or camp booking does not count as a donation. Record actual donations only after they take place.</p>' +
     btn("View your profile →", "nav", "profile") +
     "</article></div>";
   $("#workspace").innerHTML = html;
@@ -338,13 +429,14 @@ async function profile(request) {
   const me = await api("/users/me");
   if (request !== navigation) return;
   user = me.data;
+  nav();
   $("#workspace").innerHTML =
     heading("Your profile", "Keep your contact information up to date.") +
-    '<div class="grid two"><section class="card"><h3>Personal information</h3>' +
+    '<div class="grid two"><section class="card"><h2 class="card-title">Personal information</h2>' +
     form(
       "profile",
-      field("name", "Name", "text", user.name) +
-        field("phone", "Phone", "tel", user.phone) +
+      field("name", "Name", "text", user.name, true, 'autocomplete="name"') +
+        field("phone", "Phone", "tel", user.phone, true, 'autocomplete="tel"') +
         field("district", "District", "text", user.district),
     ) +
     '<p class="helper">Email: ' +
@@ -359,7 +451,7 @@ async function profile(request) {
         date(user.last_donation_date) +
         '</p><p class="helper">Confirmed donations update your donation date automatically. Contact the administrator for record correction.</p>'
       : "") +
-    '</section><section class="card"><h3>Change password</h3>' +
+    '</section><section class="card"><h2 class="card-title">Change password</h2>' +
     form(
       "password",
       field(
@@ -437,15 +529,16 @@ function config() {
 }
 function toolbar() {
   if (user.role === "admin") return adminToolbar();
+  const hint = { matching: "Search by hospital", requests: "Search patient or hospital", camps: "Search camp or venue" }[current];
   let h = '<form id="filters" class="toolbar">';
   if (["matching", "requests", "camps"].includes(current))
     h +=
-      '<input type="search" name="q" aria-label="Search" placeholder="' + (current === "matching" ? "Search by hospital" : "Search by name") + '" value="' +
+      '<input type="search" name="q" maxlength="120" aria-label="' + hint + '" placeholder="' + hint + '" value="' +
       esc(query.q) +
       '">';
   if (["requests", "camps", "history"].includes(current))
     h +=
-      '<input name="district" aria-label="District" placeholder="District" value="' +
+      '<input name="district" list="districts" maxlength="80" aria-label="District" placeholder="District" value="' +
       esc(query.district) +
       '">';
   if (["requests", "history"].includes(current))
@@ -473,15 +566,22 @@ function toolbar() {
       ["pending", "verified", "in_progress", "completed", "closed", "rejected"]
         .map(
           (s) =>
-            "<option " +
+            '<option value="' +
+            s +
+            '" ' +
             (s === query.status ? "selected" : "") +
             ">" +
-            s +
+            title(s) +
             "</option>",
         )
         .join("") +
       "</select>";
-  return h + '<button class="button secondary">Search</button></form>';
+  return (
+    h +
+    '<button class="button secondary">Search</button>' +
+    (filtered() ? btn("Clear filters", "clear-filters", "", 'type="button"', "text") : "") +
+    "</form>"
+  );
 }
 async function listing(request) {
   const c = config(),
@@ -489,8 +589,19 @@ async function listing(request) {
   for (const [k, v] of Object.entries(query)) if (v) p.set(k, v);
   if (c.mine) p.set("mine", "true");
   if (current === "camps" && user.role === "donor") p.set("status", "upcoming");
-  const r = await api(c.url + "?" + p);
+  const [r, me] = await Promise.all([
+    api(c.url + "?" + p),
+    // Why there are no matches depends on the donor's latest date and availability.
+    current === "matching" ? api("/auth/me") : null,
+  ]);
   if (request !== navigation) return;
+  if (me) user = me.data;
+  if (!r.data.length && query.page > 1 && r.pagination.total) {
+    // The last record of the last page is gone, so show the page before it.
+    query.page = Math.max(1, r.pagination.pages);
+    history.replaceState({ query }, "");
+    return listing(request);
+  }
   $("#workspace").innerHTML =
     heading(
       c.name,
@@ -502,6 +613,17 @@ async function listing(request) {
     (!["responses", "bookings"].includes(current) ? toolbar() : "") +
     rowsTable(r.data) +
     pager(r.pagination);
+}
+function emptyList() {
+  if (filtered())
+    return emptyBox("No results for these filters.", "Try a different search, or clear the filters.", btn("Clear filters", "clear-filters"));
+  if (current === "matching" && !user.available)
+    return emptyBox("You are not available to donate.", "Turn on “Available to donate” in your overview to see requests you match.", btn("Open overview", "nav", "overview"));
+  if (current === "matching" && !user.eligible)
+    return emptyBox("You are still in the waiting period.", esc(user.message) + " Your next possible date is " + date(user.next_eligible_date) + ".");
+  if (current === "matching")
+    return emptyBox("No matching requests in " + esc(user.district) + " right now.", "New requests appear here when someone in your district needs your blood group.");
+  return "";
 }
 function rowsTable(rows) {
   const adminTable = user.role === "admin" && adminRows(rows);
@@ -522,10 +644,15 @@ function rowsTable(rows) {
         '<span class="blood">' + esc(r.blood_group) + "</span>",
         esc(r.district),
         date(r.required_date),
-        r.fulfilled_bags + " / " + r.bags + " bags",
-        badge(r.status) + " " + badge(r.urgency),
+        r.fulfilled_bags + "\u00a0/\u00a0" + r.bags + "\u00a0bags",
+        '<span class="badges">' +
+          badge(r.status) +
+          badge(r.urgency) +
+          (r.response_status ? '<span class="badge">You: ' + esc(title(r.response_status)) + "</span>" : "") +
+          "</span>",
         btn("View details →", "request-detail", r.id),
       ]),
+      emptyList(),
     );
   if (current === "camps")
     return table(
@@ -542,6 +669,7 @@ function rowsTable(rows) {
         badge(c.status),
         btn("View camp →", "camp-detail", c.id),
       ]),
+      emptyList(),
     );
   if (current === "responses")
     return table(
@@ -554,11 +682,7 @@ function rowsTable(rows) {
         badge(r.request_status),
         '<div class="actions">' +
           btn("Details", "request-detail", r.request_id) +
-          (!["confirmed", "donated", "cancelled"].includes(r.status)
-            ? btn("Accept", "accept", r.id) +
-              btn("Decline", "decline", r.id) +
-              btn("Cancel", "cancel-response", r.id)
-            : "") +
+          answerButtons(r, openRequest(r.request_status, r.required_date)) +
           "</div>",
       ]),
     );
@@ -591,11 +715,26 @@ function rowsTable(rows) {
         esc(title(d.source)),
         date(d.confirmed_at),
       ]),
+      emptyList(),
     );
+}
+const openRequest = (status, needed) =>
+  ["pending", "verified", "in_progress"].includes(status) && needed >= day();
+/* Only the answers the server would accept for this response. */
+function answerButtons(response, open) {
+  if (!open || !["pending", "accepted", "declined"].includes(response.status)) return "";
+  return (
+    (response.status === "accepted" ? "" : btn("Accept", "accept", response.id)) +
+    (response.status === "declined" ? "" : btn("Decline", "decline", response.id)) +
+    btn("Cancel", "cancel-response", response.id)
+  );
 }
 function requestForm(r = {}) {
   return form(
     "request",
+    (r.verification_status === "verified"
+      ? '<div class="notice">Saving changes sends this request back to an admin for a new check. Until then visitors do not see it.</div>'
+      : "") +
     '<div class="grid two">' +
       field("patient_name", "Patient name", "text", r.patient_name || "") +
       select(
@@ -650,14 +789,19 @@ async function requestDetail(id, section = "", page = 1) {
   if (detail.id !== id || detail.type !== "request")
     detail = { id, type: "request", matches: 1, responses: 1 };
   if (section) detail[section] = page;
+  const turn = ++opening;
   const r = (await api("/requests/" + id)).data,
     manage = user.role === "admin" || r.requester_id === user.id,
-    open = ["pending", "verified", "in_progress"].includes(r.status);
+    open = ["pending", "verified", "in_progress"].includes(r.status),
+    checked = r.verification_status === "verified",
+    seen = 'data-seen="' + esc(r.updated_at) + '"';
   let h =
     '<div class="actions">' +
     badge(r.status) +
     badge(r.urgency) +
-    badge(r.verification_status) +
+    // Progress and verification are separate, so mention verification when the status does not say it.
+    (open && r.status !== "pending" && !checked ? badge("not_verified") : "") +
+    (checked && r.status !== "verified" ? badge("verified") : "") +
     "</div>" +
     details(r, [
       ...(manage ? ["patient_name"] : []),
@@ -670,23 +814,8 @@ async function requestDetail(id, section = "", page = 1) {
       "required_date",
       ...(r.contact_phone ? ["contact_phone"] : []),
     ]) +
-    '<p class="helper">' +
-    esc(r.description) +
-    "</p>";
+    (r.description ? '<p class="helper notes">' + esc(r.description) + "</p>" : "");
   if (manage) {
-    h +=
-      '<div class="actions">' +
-      (open
-        ? btn("Edit request", "edit-request", id) +
-          btn("Close request", "close-request", id)
-        : "") +
-      (r.status === "pending"
-        ? btn("Delete request", "delete-request", id, "", "danger small")
-        : "") +
-      (user.role === "admin" && open
-        ? btn("Verify", "verify", id) + btn("Reject", "reject", id)
-        : "") +
-      "</div>";
     const [m, s, v] = await Promise.all([
       api(
         "/requests/" +
@@ -700,15 +829,32 @@ async function requestDetail(id, section = "", page = 1) {
       ),
       api("/requests/" + id + "/verifications"),
     ]);
+    const answered = s.pagination.total > 0;
     h +=
+      '<div class="actions">' +
+      (open
+        ? (answered ? "" : btn("Edit request", "edit-request", id)) +
+          btn("Close request", "close-request", id)
+        : "") +
+      (r.status === "pending" && r.verification_status === "pending" && !answered && !v.data.length
+        ? btn("Delete request", "delete-request", id, "", "danger small")
+        : "") +
+      (user.role === "admin" && open
+        ? (checked ? "" : btn("Verify", "verify", id, seen)) + btn("Reject", "reject", id)
+        : "") +
+      "</div>" +
+      (open && !checked && user.role !== "admin"
+        ? '<div class="notice">An admin has to verify this request first. Donor names and phone numbers appear here after that, and donations can be confirmed.</div>'
+        : "") +
       "<h3>Matching donors</h3>" +
       table(
         ["Donor", "Group", "District"],
         m.data.map((d) => [
-          esc(d.name),
+          d.name ? esc(d.name) : '<span class="quiet">Hidden until verified</span>',
           esc(d.blood_group),
           esc(d.district),
         ]),
+        emptyBox("No matching donors right now.", "Donors appear when they are in the same district, compatible, eligible and available."),
       ) +
       pager(
         m.pagination,
@@ -721,12 +867,13 @@ async function requestDetail(id, section = "", page = 1) {
         ["Donor", "Phone", "Status", ""],
         s.data.map((s) => [
           esc(s.name),
-          esc(s.phone || "-"),
+          s.phone ? '<a href="tel:' + esc(s.phone) + '">' + esc(s.phone) + "</a>" : "—",
           badge(s.status),
-          s.status === "accepted" && open
+          s.status === "accepted" && open && (checked || user.role === "admin")
             ? btn("Confirm donation", "confirm", s.id)
             : "—",
         ]),
+        emptyBox("No responses yet.", "Donors who answer this request are listed here."),
       ) +
       pager(
         s.pagination,
@@ -743,6 +890,7 @@ async function requestDetail(id, section = "", page = 1) {
           date(v.created_at),
           esc(v.reason || "—"),
         ]),
+        emptyBox("Not checked yet.", "Every decision by an admin is recorded here."),
       );
   } else if (user.role === "donor" && open && r.required_date >= day()) {
     const mine = (await api("/requests/" + id + "/my-response")).data;
@@ -751,17 +899,21 @@ async function requestDetail(id, section = "", page = 1) {
       (mine
         ? badge(mine.status) +
           '<div class="actions">' +
-          (!["confirmed", "donated", "cancelled"].includes(mine.status)
-            ? btn("Accept", "accept", mine.id) +
-              btn("Decline", "decline", mine.id)
-            : "") +
+          answerButtons(mine, true) +
           "</div>"
         : '<div class="actions">' +
           btn("Accept request", "respond", id, 'data-status="accepted"', "") +
           btn("Decline request", "respond", id, 'data-status="declined"') +
           "</div>") +
-      '<div class="notice">Accept the request to see the contact number. Confirm timing and screening with the hospital.</div>';
+      '<div class="notice">' +
+      (r.contact_phone
+        ? "Call the contact number to agree on the time. The hospital screens every donor."
+        : mine?.status === "cancelled"
+          ? "You cancelled this response, so it can no longer be changed."
+          : "Accept the request to see the contact number. The hospital screens every donor.") +
+      "</div>";
   }
+  if (turn !== opening) return;
   modal("Blood request", h);
 }
 function campForm(c = {}) {
@@ -798,12 +950,15 @@ function campForm(c = {}) {
   );
 }
 async function campDetail(id, page = 1) {
-  detail = { type: "camp", id };
-  const [cr, sr] = await Promise.all([
+  detail = { type: "camp", id, page };
+  const turn = ++opening;
+  const [cr, sr, visits] = await Promise.all([
       api("/camps/" + id),
       api("/camps/" + id + "/slots"),
+      user.role === "donor" ? api("/bookings/me?limit=100") : null,
     ]),
     c = cr.data,
+    place = visits?.data.find((b) => b.status !== "cancelled" && sr.data.some((s) => s.id === b.slot_id)),
     manage = user.role === "admin" || c.organizer_id === user.id;
   let h =
     badge(c.status) +
@@ -817,14 +972,11 @@ async function campDetail(id, page = 1) {
       "organizer_name",
       "organizer_phone",
     ]) +
-    '<p class="helper">' +
-    esc(c.description) +
-    "</p>";
+    (c.description ? '<p class="helper notes">' + esc(c.description) + "</p>" : "");
   if (manage && c.status === "upcoming")
     h +=
       '<div class="actions">' +
-      btn("Edit camp", "edit-camp", id) +
-      btn("Add time slot", "new-slot", id) +
+      (c.date >= day() ? btn("Edit camp", "edit-camp", id) + btn("Add time slot", "new-slot", id) : "") +
       btn("Cancel camp", "cancel-camp", id) +
       (c.date <= day() ? btn("Complete camp", "complete-camp", id) : "") +
       "</div>";
@@ -837,15 +989,9 @@ async function campDetail(id, page = 1) {
         s.capacity,
         s.booked,
         s.remaining,
-        user.role === "donor" && c.status === "upcoming" && c.date >= day()
-          ? btn(
-              "Book this slot",
-              "book",
-              s.id,
-              'data-camp="' + id + '"' + (!s.remaining ? " disabled" : ""),
-            )
-          : "—",
+        slotAction(c, s, place),
       ]),
+      emptyBox("No time slots yet.", manage ? "Donors can book as soon as you add a time slot." : "The organizer has not opened any time slots."),
     );
   if (manage) {
     const b = await api(
@@ -856,7 +1002,7 @@ async function campDetail(id, page = 1) {
       table(
         ["Donor / Phone", "Group", "Time", "Status", "Attended", ""],
         b.data.map((b) => [
-          esc(b.donor_name) + "<small>" + esc(b.phone) + "</small>",
+          esc(b.donor_name) + (b.phone ? "<small>" + esc(b.phone) + "</small>" : ""),
           esc(b.blood_group),
           esc(b.start_time.slice(0, 5)),
           badge(b.status),
@@ -872,11 +1018,21 @@ async function campDetail(id, page = 1) {
               )
             : "—",
         ]),
+        emptyBox("No bookings yet.", "Donors who book a place are listed here."),
       ) +
       pager(b.pagination, "camp-section", 'data-camp="' + id + '"');
   }
+  if (turn !== opening) return;
   modal(c.name, h);
 }
+/* The last column of a time slot, as a donor sees it. place is the donor's own booking in this camp. */
+function slotAction(c, s, place) {
+  if (user.role !== "donor" || c.status !== "upcoming" || c.date < day()) return "—";
+  if (place) return place.slot_id === s.id ? badge("your_place") : "—";
+  if (c.date === day() && s.end_time.slice(0, 5) <= timeNow()) return "Ended";
+  return s.remaining ? btn("Book this slot", "book", s.id, 'data-camp="' + c.id + '"') : "Full";
+}
+const addHour = (t) => String(Math.min(23, Number(t.slice(0, 2)) + 1)).padStart(2, "0") + t.slice(2, 5);
 async function action(el) {
   const a = el.dataset.action,
     id = el.dataset.id;
@@ -888,8 +1044,11 @@ async function action(el) {
   }
   if (a === "page") {
     query.page = Number(el.dataset.page);
+    scrollTo(0, 0);
     return go(current, false);
   }
+  if (a === "retry") return go(current, false);
+  if (a === "clear-filters") return go(current);
   if (a === "request-detail") return requestDetail(id);
   if (a === "camp-detail") return campDetail(id);
   if (a === "request-section")
@@ -910,13 +1069,20 @@ async function action(el) {
   if (a === "new-camp") return modal("Create a donation camp", campForm());
   if (a === "edit-camp")
     return modal("Edit camp", campForm((await api("/camps/" + id)).data));
-  if (a === "new-slot")
+  if (a === "new-slot") {
+    // Suggest the hour after the last slot, within the camp's own hours.
+    const [camp, slots] = await Promise.all([api("/camps/" + id), api("/camps/" + id + "/slots")]);
+    const closes = camp.data.end_time.slice(0, 5);
+    let start = (slots.data.at(-1)?.end_time || camp.data.start_time).slice(0, 5);
+    if (start >= closes) start = camp.data.start_time.slice(0, 5);
+    const end = addHour(start) > start && addHour(start) < closes ? addHour(start) : closes;
     return modal(
       "Add time slot",
       form(
         "slot",
-        field("start_time", "Start time", "time", "09:00") +
-          field("end_time", "End time", "time", "10:00") +
+        '<p class="helper">The camp is open from ' + esc(camp.data.start_time.slice(0, 5)) + " to " + esc(closes) + ".</p>" +
+        field("start_time", "Start time", "time", start) +
+          field("end_time", "End time", "time", end) +
           field(
             "capacity",
             "Capacity",
@@ -928,6 +1094,7 @@ async function action(el) {
         id,
       ),
     );
+  }
   if (a === "confirm")
     return modal(
       "Confirm an actual donation",
@@ -987,8 +1154,10 @@ async function action(el) {
     method = "POST";
     data = { status: el.dataset.status };
   }
-  if (["accept", "decline", "cancel-response"].includes(a))
+  if (["accept", "decline", "cancel-response"].includes(a)) {
     url = "/responses/" + id + "/" + (a === "cancel-response" ? "cancel" : a);
+    ask = a === "cancel-response";
+  }
   if (a === "close-request") {
     url = "/requests/" + id + "/close";
     ask = true;
@@ -998,7 +1167,10 @@ async function action(el) {
     method = "DELETE";
     ask = true;
   }
-  if (a === "verify") url = "/admin/requests/" + id + "/verify";
+  if (a === "verify") {
+    url = "/admin/requests/" + id + "/verify";
+    data = { seen: el.dataset.seen };
+  }
   if (a === "cancel-camp") {
     url = "/camps/" + id + "/cancel";
     ask = true;
@@ -1023,7 +1195,10 @@ async function action(el) {
   }
   if (!url) return;
   const question = {
-    "close-request": "Close this request? It will stop matching donors.",
+    "close-request":
+      "Close this request? It stops matching donors. If a donation already took place, confirm it first, because it cannot be recorded afterwards.",
+    "cancel-response":
+      "Cancel this response for good? You cannot answer this request again. Choose Decline if you may change your mind.",
     "delete-request": "Delete this request permanently?",
     "cancel-camp": "Cancel this camp? Its open bookings are cancelled too.",
     "complete-camp": "Mark this camp as completed? Attendance can no longer be recorded.",
@@ -1035,14 +1210,17 @@ async function action(el) {
   }[a];
   if (ask && !confirm(question)) return;
   await api(url, method, data);
+  if (a === "book") {
+    await campDetail(el.dataset.camp);
+    return toast("Your place is booked.");
+  }
   toast("Changes saved.");
-  if (a === "book") return campDetail(el.dataset.camp);
   if (
     ["respond", "accept", "decline", "cancel-response", "verify"].includes(a) &&
     $("#modal").open &&
     detail.type === "request"
   ) {
-    if (user.role === "admin") await go(current, false);
+    await go(current, false);
     return requestDetail(detail.id);
   }
   $("#modal").close();
@@ -1085,41 +1263,65 @@ async function submit(f) {
     url = "/admin/requests/" + id + "/reject";
     method = "PATCH";
   }
-  if (kind.startsWith("admin-")) await api(...adminSubmission(kind, id, data));
-  else await api(url, method, data);
-  toast("Saved successfully.");
+  const saved = kind.startsWith("admin-")
+    ? await api(...adminSubmission(kind, id, data))
+    : await api(url, method, data);
   if (kind === "password") {
+    signedIn.set(false);
     user = null;
-    location.href = "/pages/login.html";
+    location.replace(loginPath("", "changed"));
     return;
   }
-  $("#modal").close();
+  toast("Saved successfully.");
   await go(current, false);
+  // Go back to the camp or request the form was opened from, so the next step is one click away.
+  if (kind === "camp") return campDetail(id || saved.data.id);
+  if (["slot", "attendance"].includes(kind)) return campDetail(detail.id, kind === "slot" ? 1 : detail.page);
+  if (["confirmation", "rejection"].includes(kind) || (kind === "request" && id)) return requestDetail(detail.id);
+  $("#modal").close();
 }
 async function boot() {
+  bind();
   try {
     const response = await fetch("/api/auth/me", { credentials: "same-origin" });
     if (response.status === 401) {
+      signedIn.set(false);
       location.replace(loginPath(location.hash.slice(1)));
       return;
     }
-    if (!response.ok) throw Error("Unable to load your session. Please reload.");
+    if (!response.ok) throw Error();
     user = (await response.json()).data;
-    bind();
-    await go(currentSection());
-  } catch (error) {
-    $("#workspace").innerHTML = '<div class="error-panel" role="alert">' + esc(error.message) + '</div>';
+    signedIn.set(true);
+    query = history.state?.query || query;
+    await go(currentSection(), false, false, "");
+  } catch {
+    $("#workspace").innerHTML =
+      '<div class="error-panel" role="alert"><p>Your dashboard could not be loaded. Check your internet connection and try again.</p><button class="button secondary small reload">Try again</button></div>';
+    $(".reload").addEventListener("click", () => location.reload());
   }
 }
 function bind() {
   window.addEventListener("popstate", () => {
+    if (!user) return;
     if ($("#modal").open) $("#modal").close();
-    go(currentSection());
+    query = history.state?.query || { page: 1 };
+    go(currentSection(), false);
+  });
+  // A page restored by the Back button may belong to a session that has ended.
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) location.reload();
   });
   $("#modal-close").addEventListener("click", () => $("#modal").close());
+  $("#modal").addEventListener("close", () => {
+    opening++; // Details that are still loading must not reopen a dialog the visitor has closed.
+    document.body.append($("#toast"));
+    // The button that opened the dialog may have been redrawn, which would send the keyboard to the top.
+    if (document.activeElement === document.body) $("#workspace").focus({ preventScroll: true });
+  });
   $("#logout").addEventListener("click", async () => {
     try {
       await api("/auth/logout", "POST");
+      signedIn.set(false);
       user = null;
       location.replace("/pages/login.html");
     } catch (error) {
@@ -1163,22 +1365,65 @@ function bind() {
     const f = e.target;
     if (f.id === "filters") {
       e.preventDefault();
-      query = { ...Object.fromEntries(new FormData(f)), page: 1 };
-      return go(current, false);
+      const typed = [...new FormData(f)].map(([k, v]) => [k, v.trim()]);
+      query = { ...Object.fromEntries(typed), page: 1 };
+      return go(current, false, false, "#filters .button");
     }
     if (!f.dataset.form) return;
     e.preventDefault();
     const b = $('button:not([type="button"])', f);
     b.disabled = true;
+    clearProblems(f);
     $(".form-error", f).textContent = "";
     try {
       await submit(f);
     } catch (error) {
-      $(".form-error", f).textContent = error.message;
+      showProblems(f, error);
     } finally {
       b.disabled = false;
     }
   });
+}
+/* Writes each problem under its own field and moves there. What belongs to no field goes above the button. */
+function showProblems(f, error) {
+  clearProblems(f);
+  const other = [];
+  let first = null;
+  for (const { field: name, message } of error.fields || []) {
+    const found = f.elements[name], input = found instanceof RadioNodeList ? found[0] : found;
+    if (!input) {
+      other.push(message + ".");
+      continue;
+    }
+    const note = document.createElement("span");
+    note.className = "field-error";
+    note.id = "problem-" + name;
+    note.textContent = message;
+    input.closest(input.type === "radio" ? "fieldset" : "label").append(note);
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", note.id);
+    first ||= input;
+  }
+  $(".form-error", f).textContent = error.fields?.length ? other.join(" ") : error.message;
+  first?.focus();
+}
+function clearProblems(f, name = "") {
+  for (const note of f.querySelectorAll(name ? "#problem-" + name : ".field-error")) note.remove();
+  for (const input of f.querySelectorAll('[aria-invalid="true"]')) {
+    if (name && input.name !== name) continue;
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
+  }
+}
+/* Shows that the form is being sent. Returns a function that puts the button back. */
+function busy(button, text) {
+  const before = button.textContent;
+  button.disabled = true;
+  button.textContent = text;
+  return () => {
+    button.disabled = false;
+    button.textContent = before;
+  };
 }
 /* Adds a Show/Hide button to each password box inside root. */
 function passwordToggles(root = document) {
@@ -1207,6 +1452,7 @@ function passwordToggles(root = document) {
 }
 const page = document.body.dataset.page;
 passwordToggles();
+districtList();
 if (page === "dashboard") boot();
 const params = new URLSearchParams(location.search);
 const nextSection = params.get("next");
@@ -1219,54 +1465,71 @@ if ((page === "register" || page === "login") && knownSection(nextSection)) {
 if (page === "login")
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const f = e.target,
-      b = $('button:not([type="button"])', f);
-    b.disabled = true;
+    const f = e.target, ready = busy($('button:not([type="button"])', f), "Logging in…");
     $(".form-error", f).textContent = "";
     try {
       const session = await api("/auth/session", "POST", Object.fromEntries(new FormData(f)));
+      await window.campThanks?.();
       const allowed = tabs[session.data.user.role].some(([id]) => id === nextSection);
       location.replace("/pages/dashboard.html" + (allowed ? "#" + nextSection : ""));
       return;
     } catch (error) {
       $(".form-error", f).textContent = error.message;
-    } finally {
-      b.disabled = false;
+      // The siren means the details were wrong, not that the connection failed.
+      if (error.status === 401) window.campAlarm?.();
+      ready();
     }
   });
 if (page === "register") {
-  const f = $("#register-form"),
-    r = $("[name=role]", f);
-  r.value = new URLSearchParams(location.search).get("role") || "donor";
-  if (!r.value) r.value = "donor";
-  if (r.value === "donor" && groups.includes(params.get("group"))) {
-    f.elements.blood_group.value = params.get("group");
-  }
-  const update = () => ($("#donor-fields").hidden = r.value !== "donor");
-  r.addEventListener("change", update);
+  const f = $("#register-form"), { role, blood_group: blood } = f.elements;
+  if (["donor", "requester", "organizer"].includes(params.get("role"))) role.value = params.get("role");
+  if (groups.includes(params.get("group"))) blood.value = params.get("group");
+  const nameLabels = { donor: "Full name", requester: "Your name or hospital", organizer: "Organization name" };
+  // Hidden fields are switched off too, or a wrong date in one would silently block the form.
+  const update = () => {
+    for (const part of f.querySelectorAll(".donor-only")) {
+      part.hidden = role.value !== "donor";
+      for (const input of part.querySelectorAll("input")) input.disabled = part.hidden;
+    }
+    $("#name-label").textContent = nameLabels[role.value];
+  };
+  f.addEventListener("input", (e) => clearProblems(f, e.target.name));
+  f.addEventListener("change", (e) => e.target.name === "role" && update());
   update();
   $("[name=last_donation_date]", f).max = day();
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const b = $('button:not([type="button"])', f);
-    b.disabled = true;
+    const ready = busy($('button:not([type="button"])', f), "Creating your account…");
+    clearProblems(f);
     $(".form-error", f).textContent = "";
     try {
       const data = Object.fromEntries(new FormData(f));
-      if (data.role !== "donor") {
-        delete data.blood_group;
-        delete data.last_donation_date;
-      } else data.last_donation_date = data.last_donation_date || null;
+      if (data.role === "donor") data.last_donation_date ||= null;
       await api("/auth/register", "POST", data);
+      await window.campThanks?.();
       const target = new URL(loginPath(nextSection), location.origin);
       target.searchParams.set("registered", "1");
       location.href = target.href;
     } catch (error) {
-      $(".form-error", f).textContent = error.message;
-    } finally {
-      b.disabled = false;
+      // The only conflict here is an email address that already has an account.
+      if (error.status === 409) error.fields = [{ field: "email", message: error.message }];
+      showProblems(f, error);
+      f.dispatchEvent(new Event("change")); // Updates the caption under the picture.
+      ready();
     }
   });
 }
-if (page === "login" && new URLSearchParams(location.search).has("registered"))
-  toast("Account created. Log in to continue.");
+if (page === "login") {
+  const notes = {
+    registered: "Account created. Log in to continue.",
+    changed: "Password changed. Log in with your new password.",
+    expired: "Your session has ended. Please log in again.",
+  };
+  const note = Object.keys(notes).find((name) => params.has(name));
+  if (note) toast(notes[note]);
+  // Someone who is still logged in goes straight to the dashboard.
+  else if (signedIn.get())
+    api("/auth/me")
+      .then(() => location.replace("/pages/dashboard.html" + (knownSection(nextSection) ? "#" + nextSection : "")))
+      .catch(() => signedIn.set(false));
+}

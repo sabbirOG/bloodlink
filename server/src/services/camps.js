@@ -1,7 +1,8 @@
 const R = require("../repositories"),
   { transaction, pool } = require("../config/db"),
   env = require("../config/env");
-const { fail, eligibility, today } = require("../utils/domain");
+const { release } = require("./commitments");
+const { fail, eligibility, today, timeNow } = require("../utils/domain");
 function owner(u, c) {
   fail(
     u.role !== "admin" && c.organizer_id !== u.id,
@@ -27,11 +28,13 @@ async function list(u, f, paging) {
     c.push(sql.replace("?", "$" + p.length));
   }
   if (f.mine === "true") add("c.organizer_id=?", u.id);
+  // Camps of a deactivated organizer are shown to admins only.
+  else if (u.role !== "admin") c.push("u.is_active");
   if (f.district) add("lower(c.district)=lower(?)", f.district);
   if (f.date) add("c.date=?", f.date);
   if (f.status) {
     add("c.status=?", f.status);
-    if (f.status === "upcoming") c.push("c.date>=CURRENT_DATE");
+    if (f.status === "upcoming" && !f.scope) c.push("c.date>=CURRENT_DATE");
   }
   if (f.scope)
     c.push(
@@ -39,16 +42,29 @@ async function list(u, f, paging) {
         (f.scope === "open" ? ">=" : "<") +
         "CURRENT_DATE",
     );
-  if (f.q) add("(c.name||' '||c.venue) ILIKE ?", "%" + f.q + "%");
+  if (f.q) add("(c.name||' '||c.venue) ILIKE ?", R.contains(f.q));
   return R.page(
     "SELECT c.*,u.name AS organizer_name,u.phone AS organizer_phone FROM blood_camps c JOIN users u ON u.id=c.organizer_id WHERE " +
       c.join(" AND ") +
-      " ORDER BY c.date DESC",
+      // Camps still to come are listed soonest first, the rest latest first.
+      (f.status === "upcoming" || f.scope === "open"
+        ? " ORDER BY c.date,c.start_time,c.id"
+        : " ORDER BY c.date DESC,c.start_time,c.id"),
     p,
     paging,
   );
 }
+const MAX_UPCOMING_CAMPS = 20;
 async function create(u, v) {
+  const { n } = await R.one(
+    "SELECT count(*)::int n FROM blood_camps WHERE organizer_id=$1 AND status='upcoming' AND date>=CURRENT_DATE",
+    [u.id],
+  );
+  fail(
+    n >= MAX_UPCOMING_CAMPS,
+    409,
+    "You already have " + n + " upcoming camps. Complete or cancel some before adding another.",
+  );
   return R.one(
     "INSERT INTO blood_camps(organizer_id,name,description,venue,district,date,start_time,end_time) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",
     [
@@ -108,6 +124,18 @@ async function changeStatus(u, id, status) {
       400,
       "A future camp cannot be completed.",
     );
+    if (status === "cancelled") {
+      const visited = await R.one(
+        "SELECT count(*)::int n FROM camp_bookings b JOIN camp_slots s ON s.id=b.slot_id WHERE s.camp_id=$1 AND b.status IN ('attended','donated')",
+        [id],
+        db,
+      );
+      fail(
+        visited.n > 0,
+        409,
+        "Donors have already attended this camp. Complete it instead.",
+      );
+    }
     await db.query(
       "UPDATE blood_camps SET status=$2,updated_at=now() WHERE id=$1",
       [id, status],
@@ -174,6 +202,16 @@ async function book(u, id) {
       409,
       "Camp is not accepting bookings.",
     );
+    fail(
+      !(await R.userById(c.organizer_id, db)).is_active,
+      409,
+      "Camp is not accepting bookings.",
+    );
+    fail(
+      c.date === today() && s.end_time <= timeNow(),
+      409,
+      "This time slot has already ended.",
+    );
     const d = await R.donorById(u.id, db, true);
     fail(
       !d.available ||
@@ -229,9 +267,9 @@ async function bookings(u, campId, paging) {
   }
   const p = [campId || u.id];
   return R.page(
-    "SELECT b.*,s.start_time,s.end_time,c.name AS camp_name,c.date,c.status AS camp_status,c.venue,c.district,u.name AS donor_name,u.phone,d.blood_group FROM camp_bookings b JOIN camp_slots s ON s.id=b.slot_id JOIN blood_camps c ON c.id=s.camp_id JOIN users u ON u.id=b.donor_id JOIN donor_profiles d ON d.user_id=u.id WHERE " +
+    "SELECT b.*,s.start_time,s.end_time,c.name AS camp_name,c.date,c.status AS camp_status,c.venue,c.district,u.name AS donor_name,CASE WHEN b.status<>'cancelled' THEN u.phone END AS phone,d.blood_group FROM camp_bookings b JOIN camp_slots s ON s.id=b.slot_id JOIN blood_camps c ON c.id=s.camp_id JOIN users u ON u.id=b.donor_id JOIN donor_profiles d ON d.user_id=u.id WHERE " +
       (campId ? "c.id=$1" : "b.donor_id=$1") +
-      " ORDER BY c.date DESC,b.created_at DESC",
+      " ORDER BY c.date DESC,b.created_at DESC,b.id",
     p,
     paging,
   );
@@ -264,7 +302,7 @@ async function cancelBooking(u, id) {
   });
 }
 async function record(u, id, v) {
-  return transaction(async (db) => {
+  const booking = await transaction(async (db) => {
     const initial = await R.one(
       "SELECT * FROM camp_bookings WHERE id=$1",
       [id],
@@ -319,6 +357,9 @@ async function record(u, id, v) {
       db,
     );
   });
+  if (v.donated)
+    await release(booking.donor_id, eligibility(v.donation_date, env.gap).next_eligible_date);
+  return booking;
 }
 module.exports = {
   get,

@@ -20,7 +20,7 @@ Foreign keys preserve referential integrity. Deleting a request would cascade it
 
 Camp slots enforce positive capacity, unique start within the camp and end after start. Services additionally enforce camp boundaries and nonoverlap while holding the camp row lock. SQL constraints alone do not implement interval overlap or cross-table capacity. All application writes go through services and transactions.
 
-Eligibility is **not stored**. It is calculated as last_donation_date IS NULL OR last_donation_date <= CURRENT_DATE - configured_gap. Availability and account active status are independent filters. UTC is used for application dates and database sessions.
+Eligibility is **not stored**. It is calculated as last_donation_date IS NULL OR last_donation_date <= CURRENT_DATE - configured_gap. Availability and account active status are independent filters. Database sessions and application dates both use Asia/Dhaka (APP_TIME_ZONE); timestamps are stored as timestamptz.
 
 ## Transactions and locking
 
@@ -36,4 +36,4 @@ Indexes cover lowercased district/role, request matching by district/group/statu
 
 ## Migration
 
-server/database/migrations/001_initial.sql creates the schema in one transaction. A transaction-scoped advisory lock serializes migrations. A committed schema_migrations row prevents applying the same file twice. To evolve the application, add a new numbered migration; do not edit an applied migration in a deployed environment.
+server/database/migrations/001_initial.sql creates the schema in one transaction. A transaction-scoped advisory lock serializes migrations. A committed schema_migrations row prevents applying the same file twice. 002_district_names.sql gives every stored district its official spelling. To evolve the application, add a new numbered migration; do not edit an applied migration in a deployed environment.

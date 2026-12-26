@@ -1,0 +1,70 @@
+/* Sign-up and login forms, drawn with the same ink lines as the pictures beside them. */
+.join-card { position: relative; max-width: 560px; padding: 52px 30px 24px; border: 3px solid #262524; border-radius: 20px; background: #fffdfb; overflow: clip; }
+body:has(.room) .join-card { box-shadow: 8px 9px 0 #f0bcc3; }
+/* The card is a little donation tent. */
+.join-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 32px; background: url("/assets/images/awning.svg?v=3") repeat-x center -4.3px / 60px 27.1px; }
+.join-card h2 { margin: 0; font-size: 27px; }
+.join-card .join-login { margin: 4px 0 14px; font-size: 14px; }
+.join-card .join-note { margin: 14px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+.join-card fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.join-card legend { padding: 0; margin-bottom: 6px; }
+.join-card :is(label, legend) { margin-block-start: 0; font-size: 13px; font-weight: 700; color: #383a42; }
+.join-card label { margin: 0; }
+.join-card label > small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 16px; margin-top: 15px; }
+.form-grid > fieldset { grid-column: 1 / -1; }
+/* Without the donation date, the password has the row to itself. */
+.form-grid > [hidden] + .password-field { grid-column: 1 / -1; }
+
+:is(.join-card, .ambulance) input:not([type="radio"]) { border: 2px solid #262524; border-radius: 10px; font-weight: 500; transition: border-color .15s, box-shadow .15s; }
+.join-card input:not([type="radio"]) { height: 45px; min-height: 0; padding: 8px 12px; font-size: 15px; }
+:is(.join-card, .ambulance) input:not([type="radio"]):focus { outline: none; border-color: #c91d32; box-shadow: 0 0 0 3px #f7c4cb; }
+:is(.join-card, .ambulance) input::placeholder { font-weight: 400; color: #6d707a; }
+:is(.join-card, .ambulance) .button.full { width: 100%; border: 2px solid #262524; border-radius: 12px; background: #c91d32; font-size: 15px; transition: background .15s, transform .15s; }
+:is(.join-card, .ambulance) .button.full:hover:not(:disabled) { background: #a81528; transform: translateY(-1px); }
+.join-card .button.full { min-height: 48px; }
+.join-card .form-error { margin: 12px 0; font-size: 13px; font-weight: 600; }
+.join-card .form-error:empty { margin: 14px 0 0; }
+
+/* A choice is a real radio button that covers its picture, so keyboard and touch work as usual. */
+:is(.roles, .blood-groups) label { position: relative; cursor: pointer; text-align: center; border: 2px solid #262524; background: #fff; transition: background .15s, transform .15s; }
+:is(.roles, .blood-groups) input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+:is(.roles, .blood-groups) label:hover { background: #fff3f4; }
+:is(.roles, .blood-groups) label:has(:focus-visible) { outline: 3px solid #e2566a; outline-offset: 2px; }
+.roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.roles legend { grid-column: 1 / -1; }
+.join-card .roles label { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 12px; text-align: left; font-size: 14px; line-height: 1.25; }
+.roles svg { flex: none; width: 34px; height: 34px; }
+.roles small { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 500; line-height: 1.3; color: var(--muted); }
+.join-card .roles label:has(:checked) { background: #ffe9ec; box-shadow: inset 0 0 0 2px #c91d32; border-color: #c91d32; }
+.blood-groups { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; }
+.blood-groups legend { grid-column: 1 / -1; }
+.join-card .blood-groups label { display: grid; place-items: center; height: 42px; border-radius: 10px; font: 800 15px/1 Manrope, Arial, sans-serif; color: #262524; }
+.join-card .blood-groups label:has(:checked) { background: #c91d32; color: #fff; }
+
+/* Beside the form */
+.join-points { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.join-points li { padding: 5px 13px; border: 2px solid #262524; border-radius: 20px; background: #fffdfb; font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+[data-page="register"]:has(.room) .auth-layout { padding-top: 30px; }
+.form-links a { text-decoration: underline; text-underline-offset: 3px; }
+.form-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+
+@media (max-width: 1100px) {
+  .blood-groups { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .join-card .roles label { flex-direction: column; gap: 5px; padding: 10px 6px; text-align: center; }
+}
+@media (max-width: 760px) {
+  .join-card { max-width: none; padding: 50px 18px 22px; border-radius: 18px; }
+  body:has(.room) .join-card { box-shadow: 5px 6px 0 #f0bcc3; }
+  .join-card input:not([type="radio"]) { height: 50px; font-size: 16px; }
+  .join-card .blood-groups label { height: 48px; font-size: 16px; }
+  .join-points { display: none; }
+  [data-page="register"]:has(.room) .auth-layout { padding-top: 22px; }
+  .new-here { display: none; }
+  .ambulance .form-links { font-size: 12.5px; }
+}
+@media (max-width: 480px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .roles { gap: 8px; }
+}

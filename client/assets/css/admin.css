@@ -8,7 +8,7 @@
 .admin #dashboard-nav button { display: flex; align-items: center; gap: 12px; padding: 11px 13px; font-size: 13px; color: #5f626c; }
 .admin #dashboard-nav button.active { color: var(--red); }
 .admin #dashboard-nav svg { flex: none; }
-.nav-group { margin: 16px 13px 4px; font-size: 11px; font-weight: 600; color: #80838d; }
+.nav-group { margin: 16px 13px 4px; font-size: 11px; font-weight: 600; color: #646771; }
 .nav-count { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 11px; background: var(--red); color: #fff; font-size: 11px; text-align: center; }
 
 /* What needs attention */
@@ -65,7 +65,6 @@
 .admin th { font-size: 11px; letter-spacing: .2px; text-transform: none; color: #6d707a; }
 .admin td { font-variant-numeric: tabular-nums; }
 .admin .toolbar select, .admin .toolbar input:not([type="search"]) { width: auto; flex: 0 1 auto; max-width: 175px; }
-.admin .button.text { padding: 8px; background: none; border: 0; color: var(--red); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 .admin .notice { margin: 18px 0 0; }
 
 /* Charts */

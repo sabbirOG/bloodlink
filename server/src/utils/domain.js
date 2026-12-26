@@ -9,7 +9,21 @@ const compatible = {
   "O+": ["O+", "O-"],
   "O-": ["O-"],
 };
-const today = () => new Date().toISOString().slice(0, 10);
+// Dates such as "today" follow the users' own calendar, not the server's clock.
+const timeZone = process.env.APP_TIME_ZONE || "Asia/Dhaka";
+const clock = new Intl.DateTimeFormat("sv-SE", {
+  timeZone,
+  dateStyle: "short",
+  timeStyle: "medium",
+});
+const localDate = (moment) => clock.format(moment).slice(0, 10);
+const today = () => localDate(new Date());
+const timeNow = () => clock.format(new Date()).slice(11, 19);
+const daysFromToday = (n) => {
+  const d = new Date(today() + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 function eligibility(last, gap = 120, on = today()) {
   if (!last)
     return {
@@ -57,7 +71,11 @@ function fail(condition, status, message) {
 module.exports = {
   groups,
   compatible,
+  timeZone,
+  localDate,
   today,
+  timeNow,
+  daysFromToday,
   eligibility,
   matches,
   HttpError,

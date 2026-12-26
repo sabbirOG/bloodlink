@@ -1,0 +1,105 @@
+/* The login form on the side of an ambulance. The drawing is 760 x 442 units. */
+/* The ambulance drives off the right edge without making the page wider. */
+html:has([data-page="login"]), body[data-page="login"] { overflow-x: clip; }
+body[data-page="login"]:has(.room) .auth-layout { align-content: stretch; }
+/* --middle is halfway between the left edge and the ambulance. The camp stands there. */
+[data-page="login"] { --middle: calc((100vw - max(52px, 50vw - 665px) - clamp(610px, 49vw, 770px)) / 2); --camp: min(calc(var(--middle) * 2 - 44px), calc((100vh - 440px) * 1.69), 860px); }
+[data-page="login"] .join-stick { width: var(--camp); left: calc(var(--middle) - var(--camp) / 2); }
+[data-page="login"] .join-side { align-self: stretch; }
+[data-page="login"] .join-side h1 { margin: 10px 0; font-size: clamp(32px, 3.4vw, 50px); }
+[data-page="login"] .join-side .lead { margin: 0; }
+[data-page="login"] .auth-layout { grid-template-columns: minmax(0, 1fr) clamp(610px, 49vw, 770px); gap: 24px; max-width: 1360px; padding-top: 32px; padding-bottom: 34px; align-items: end; }
+.ambulance { position: relative; align-self: end; aspect-ratio: 760 / 442; pointer-events: auto; }
+.ambulance-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ambulance-art.phone { display: none; }
+.ambulance form { position: absolute; left: 5.4%; top: 12.4%; width: 59.4%; height: 60.5%; display: flex; flex-direction: column; justify-content: center; }
+.ambulance label { margin: 0 0 7px; font-size: 12px; line-height: 1.4; }
+.ambulance input { margin-top: 3px; height: 39px; min-height: 0; padding: 7px 12px; font-size: 14px; background: #fff; border-color: var(--field); border-radius: 7px; }
+.ambulance input::placeholder { color: transparent; }
+.ambulance .password-box input { padding-right: 66px; }
+.ambulance .password-box { margin-top: 3px; }
+.ambulance .password-box input { margin-top: 0; }
+.ambulance .form-error { min-height: 17px; margin: 0 0 4px; font-size: 12px; line-height: 17px; font-weight: 600; }
+.ambulance .button { min-height: 0; height: 40px; padding: 0; }
+.ambulance p { margin: 7px 0 0; font-size: 13px; line-height: 1.4; }
+
+.lamp.red { fill: #f3a9b2; } .lamp.blue { fill: #c4d3e4; }
+.glow { opacity: 0; stroke: none; } .glow.red { fill: #ff3b4e55; } .glow.blue { fill: #3b8cff55; }
+/* Without motion the lights simply stay on. */
+.ambulance:is(.alarm, .go) .lamp.red { fill: #ff3247; } .ambulance:is(.alarm, .go) .lamp.blue { fill: #3b8cff; } .ambulance:is(.alarm, .go) .glow { opacity: 1; }
+.puffs { opacity: 0; }
+/* The headlight comes on with the engine. */
+.headlight { fill: #e2d6d1; transition: fill .3s; } .beam { fill: #ffe9a3; opacity: 0; transition: opacity .3s; }
+.ambulance:is(.running, .go) .headlight { fill: #ffdf7a; } .ambulance:is(.running, .go) .beam { opacity: .55; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .wheel, .puffs circle { transform-box: fill-box; transform-origin: center; }
+  /* Under three flashes a second, which is safe for people sensitive to flashing. */
+  .ambulance:is(.alarm, .go) :is(.lamp, .glow).red { animation: siren .8s step-end infinite; }
+  .ambulance:is(.alarm, .go) :is(.lamp, .glow).blue { animation: siren .8s step-end -.4s infinite; }
+  /* Starting: two tries, then the engine catches with a jolt and a burst of smoke. The form stays still. */
+  .ambulance.running .ambulance-body { animation: ambulance-idle .28s linear infinite; }
+  .ambulance.starting .ambulance-body { transform-box: fill-box; transform-origin: 50% 100%; animation: ambulance-start 1.5s linear; }
+  .ambulance.starting .headlight { animation: ambulance-flicker 1.5s step-end; }
+  .ambulance.running .puffs { opacity: .75; }
+  .ambulance.running .puffs circle { animation: ambulance-puff 1.9s ease-out infinite; }
+  .ambulance.starting .puffs circle { animation: ambulance-burst .75s ease-out infinite; }
+  .ambulance.running .puffs circle:nth-child(2) { animation-delay: -.6s; } .ambulance.running .puffs circle:nth-child(3) { animation-delay: -1.2s; }
+  .ambulance.alarm { animation: ambulance-no .5s ease-in-out; }
+  .ambulance.go { animation: ambulance-go 2.6s cubic-bezier(.55, 0, .85, .5) forwards; }
+  .ambulance.go .ambulance-body { animation: ambulance-rumble .16s linear infinite; }
+  .ambulance.go .wheel { animation: wheel-turn 2.6s cubic-bezier(.55, 0, .85, .5) forwards; }
+  .ambulance.go .puffs { opacity: .8; }
+  .ambulance.go .puffs circle { animation: ambulance-puff .7s ease-out infinite; }
+  .ambulance.go .puffs circle:nth-child(2) { animation-delay: -.23s; } .ambulance.go .puffs circle:nth-child(3) { animation-delay: -.46s; }
+}
+@keyframes ambulance-idle { 50% { transform: translateY(-.9px); } }
+@keyframes ambulance-start {
+  0%, 24%, 34%, 58% { transform: none; }
+  4%, 12%, 20%, 38%, 46%, 54% { transform: translate(-2px, -2px) rotate(-.35deg); }
+  8%, 16%, 42%, 50% { transform: translate(2px, 0) rotate(.35deg); }
+  66% { transform: translate(-3px, -9px) rotate(-1.3deg); }
+  76% { transform: translate(2px, 0) rotate(.6deg); }
+  86% { transform: translateY(-3px) rotate(-.3deg); }
+  100% { transform: none; }
+}
+@keyframes ambulance-flicker { 0%, 24%, 58% { opacity: .35; } 6%, 36% { opacity: .8; } 12%, 44% { opacity: .35; } 66% { opacity: 1; } }
+@keyframes ambulance-burst { from { transform: scale(.4); opacity: 1; } to { transform: translate(-54px, -26px) scale(2.1); opacity: 0; } }
+@keyframes siren { 0%, 100% { opacity: 1; } 50% { opacity: .22; } }
+@keyframes ambulance-no { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+@keyframes ambulance-go { 0% { transform: none; opacity: 1; } 12% { transform: translateX(-10px); } 62% { opacity: 1; } 100% { transform: translateX(var(--away, 75vw)); opacity: 0; } }
+@keyframes ambulance-rumble { 50% { transform: translateY(-1.5px); } }
+@keyframes wheel-turn { 12% { transform: rotate(-25deg); } 100% { transform: rotate(1500deg); } }
+@keyframes ambulance-puff { from { transform: scale(.5); opacity: .9; } to { transform: translate(-46px, -16px) scale(1.7); opacity: 0; } }
+
+/* Tablets: the camp stands above the ambulance, and the page scrolls. */
+@media (max-width: 1080px) {
+  body[data-page="login"]:has(.room) { --floor: 0px; }
+  [data-page="login"] .room::after { display: none; }
+  body[data-page="login"]:has(.room) .auth-layout { display: block; position: relative; top: auto; }
+  [data-page="login"] .join-stick { position: static; width: auto; max-width: 620px; margin: 22px auto 0; }
+  [data-page="login"] .join-art .ground { display: inline; }
+  [data-page="login"] .ambulance { width: min(100%, 660px); margin: 34px auto 0; }
+}
+/* Phones: a shorter, taller ambulance (390 x 340 units), so all of it fits beside the form. */
+@media (max-width: 760px) {
+  [data-page="login"] .auth-layout { padding: 22px 18px 30px; }
+  [data-page="login"] .ambulance { --away: 115vw; width: min(100vw - 14px, 460px); margin: 26px auto 0 max(-11px, calc((100% - 460px) / 2)); aspect-ratio: 390 / 340; }
+  .ambulance-art { display: none; }
+  .ambulance-art.phone { display: block; }
+  .ambulance form { left: 4%; top: 10.6%; width: 66.6%; height: 63%; }
+  .ambulance label { font-size: 0; margin-bottom: 8px; }
+  .ambulance input { height: 42px; margin-top: 0; font-size: 16px; }
+  .ambulance input::placeholder { color: #6d707a; }
+  .ambulance .password-box { margin-top: 0; }
+  .ambulance .password-box input { padding-right: 56px; }
+  .ambulance .password-box button { width: 52px; }
+  .ambulance .form-error { font-size: 11.5px; letter-spacing: -.01em; }
+  .ambulance p { margin-top: 6px; }
+}
+@media (max-width: 350px) {
+  .ambulance input, .ambulance .button { height: 37px; }
+  .ambulance label { margin-bottom: 5px; }
+  .ambulance .form-error { font-size: 10px; margin-bottom: 1px; }
+  .ambulance p { margin-top: 3px; font-size: 12px; }
+}

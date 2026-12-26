@@ -1,5 +1,13 @@
 # Verification results
 
+## Full review, 26 December 2026
+
+npm test: 128 tests, 128 passed, on Node.js and a separate PostgreSQL test database. New tests cover Asia/Dhaka dates, finished time slots, camps with attendance, list order, unusual text and dates, district and phone formats, the district migration, contact privacy before verification, the daily acceptance limit, the verification queue, released commitments, deactivated accounts and password changes.
+
+Browser checks on a copy of the site with its own database: registration, login, wrong and unreachable login, and every dashboard section for the four roles. All public pages at 1280, 768, 390 and 320 pixels, and all dashboard sections and their dialogs at 1280 and 390 pixels, were checked for text contrast, control size, labels, headings and sideways scrolling.
+
+## First delivery
+
 Executed on 27 November 2026 using Node.js 24.13.0 and PostgreSQL 18.1 on Windows.
 
 ## Automated tests

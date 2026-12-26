@@ -4,14 +4,17 @@ const { transaction } = require("../config/db");
 const R = require("../repositories"),
   A = require("./auth");
 const { fail } = require("../utils/domain");
+const { release } = require("./commitments");
 
 const OPEN = "status IN ('pending','verified','in_progress')";
+// Not yet checked by an admin, whatever the progress of the request.
+const UNCHECKED = OPEN + " AND verification_status='pending'";
 
 async function overview() {
   const [counts, queue, camps, supply, activity] = await Promise.all([
     R.one(
       `SELECT
- (SELECT count(*)::int FROM blood_requests WHERE status='pending') to_verify,
+ (SELECT count(*)::int FROM blood_requests WHERE ${UNCHECKED}) to_verify,
  (SELECT count(*)::int FROM blood_requests WHERE ${OPEN} AND urgency='critical' AND required_date>=CURRENT_DATE) critical_open,
  (SELECT count(*)::int FROM blood_requests WHERE ${OPEN} AND required_date<CURRENT_DATE) overdue_requests,
  (SELECT count(*)::int FROM blood_camps WHERE status='upcoming' AND date<CURRENT_DATE) camps_to_close,
@@ -28,8 +31,8 @@ async function overview() {
       [env.gap],
     ),
     // Requests that can still be met come first, then the most urgent and soonest.
-    R.many(`SELECT id,patient_name,hospital_name,blood_group,bags,district,required_date,urgency,required_date<CURRENT_DATE overdue
- FROM blood_requests WHERE status='pending'
+    R.many(`SELECT id,patient_name,hospital_name,blood_group,bags,district,required_date,urgency,updated_at,required_date<CURRENT_DATE overdue
+ FROM blood_requests WHERE ${UNCHECKED}
  ORDER BY required_date<CURRENT_DATE,array_position(ARRAY['critical','urgent','normal'],urgency),required_date,created_at LIMIT 5`),
     R.many(`SELECT c.id,c.name,c.venue,c.district,c.date,
  (SELECT coalesce(sum(s.capacity),0)::int FROM camp_slots s WHERE s.camp_id=c.id) capacity,
@@ -61,7 +64,7 @@ async function userDetail(id) {
   const totals = {
     donor: `SELECT (SELECT count(*)::int FROM donation_records WHERE donor_id=$1) confirmed_donations,
  (SELECT count(*)::int FROM donation_responses WHERE donor_id=$1) request_responses,
- (SELECT count(*)::int FROM camp_bookings WHERE donor_id=$1) camp_bookings`,
+ (SELECT count(*)::int FROM camp_bookings WHERE donor_id=$1 AND status<>'cancelled') camp_bookings`,
     requester: `SELECT count(*)::int blood_requests,count(*) FILTER(WHERE ${OPEN})::int open_requests,
  count(*) FILTER(WHERE status='completed')::int completed_requests FROM blood_requests WHERE requester_id=$1`,
     organizer: `SELECT count(*)::int donation_camps,count(*) FILTER(WHERE status='upcoming')::int not_yet_closed,
@@ -75,6 +78,27 @@ async function manageable(id, db) {
   fail(!user, 404, "User not found.");
   fail(user.role === "admin", 403, "Admin accounts cannot be changed here.");
   return user;
+}
+
+async function setActive(admin, id, active) {
+  fail(id === admin.id, 400, "You cannot deactivate your own admin account.");
+  const user = await transaction(async (db) => {
+    const found = await R.userById(id, db, true);
+    fail(!found, 404, "User not found.");
+    fail(
+      found.role === "admin",
+      403,
+      "Admin account status must be managed outside the public API.",
+    );
+    return R.one(
+      "UPDATE users SET is_active=$2,token_version=token_version+1,updated_at=now() WHERE id=$1 RETURNING *",
+      [id, active],
+      db,
+    );
+  });
+  // Otherwise the donor keeps a camp place that nobody else can book.
+  if (!active && user.role === "donor") await release(id);
+  return R.publicUser(user);
 }
 
 async function resetPassword(id, password) {
@@ -112,4 +136,4 @@ async function correctDonor(id, v) {
   });
 }
 
-module.exports = { overview, userDetail, resetPassword, correctDonor };
+module.exports = { overview, userDetail, setActive, resetPassword, correctDonor };

@@ -1,7 +1,11 @@
 const R = require("../repositories"),
   { transaction, pool } = require("../config/db"),
   env = require("../config/env");
-const { fail, compatible, eligibility, matches, today } = require("../utils/domain");
+const { release } = require("./commitments");
+const { fail, compatible, eligibility, matches, today, localDate } = require("../utils/domain");
+// Limits that keep one account from flooding the network or collecting contact details.
+const MAX_OPEN_REQUESTS = 50,
+  MAX_ACCEPTED_PER_DAY = 5;
 const open = (r) => ["pending", "verified", "in_progress"].includes(r.status);
 function owner(u, r) {
   fail(
@@ -31,6 +35,12 @@ function conditions(f, u) {
   if (f.blood_group) add("r.blood_group=?", f.blood_group);
   if (f.status) add("r.status=?", f.status);
   if (f.urgency) add("r.urgency=?", f.urgency);
+  // The admin queue: every open request nobody has checked yet, even if a donation was already confirmed.
+  if (f.verification) {
+    add("r.verification_status=?", f.verification);
+    if (f.verification === "pending")
+      c.push("r.status IN ('pending','verified','in_progress')");
+  }
   if (f.scope)
     c.push(
       "r.status IN ('pending','verified','in_progress') AND r.required_date" +
@@ -38,7 +48,7 @@ function conditions(f, u) {
         "CURRENT_DATE",
     );
   if (f.q)
-    add("(r.patient_name||' '||r.hospital_name) ILIKE ?", "%" + f.q + "%");
+    add("(r.patient_name||' '||r.hospital_name) ILIKE ?", R.contains(f.q));
   return { p, c };
 }
 async function list(u, f, paging) {
@@ -46,7 +56,7 @@ async function list(u, f, paging) {
   return R.page(
     "SELECT r.* FROM blood_requests r WHERE " +
       c.join(" AND ") +
-      " ORDER BY r.created_at DESC",
+      " ORDER BY r.created_at DESC,r.id",
     p,
     paging,
   );
@@ -67,12 +77,29 @@ async function view(u, id) {
 
   const { patient_name, description, contact_phone, ...summary } = r;
   // Share the coordination number only while the donor's accepted request is open.
-  if (response?.status === "accepted" && open(r) && r.required_date >= today())
+  if (
+    response?.status === "accepted" &&
+    open(r) &&
+    r.required_date >= today() &&
+    (await requesterActive(r))
+  )
     summary.contact_phone = contact_phone;
   return summary;
 }
 
+// Requests of a deactivated account stay in the records but no longer reach donors.
+const requesterActive = async (r, db = pool) =>
+  (await R.userById(r.requester_id, db)).is_active;
 async function create(u, v) {
+  const { n } = await R.one(
+    "SELECT count(*)::int n FROM blood_requests WHERE requester_id=$1 AND status IN ('pending','verified','in_progress') AND required_date>=CURRENT_DATE",
+    [u.id],
+  );
+  fail(
+    n >= MAX_OPEN_REQUESTS,
+    409,
+    "You already have " + n + " open requests. Close some before adding another.",
+  );
   return R.one(
     "INSERT INTO blood_requests(requester_id,patient_name,blood_group,bags,hospital_name,hospital_address,district,required_date,contact_phone,description,urgency) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *",
     [
@@ -164,14 +191,17 @@ async function remove(u, id) {
     return { message: "Request deleted." };
   });
 }
+const contactsVisible = (u, r) =>
+  u.role === "admin" || r.verification_status === "verified";
 async function matchingDonors(u, id, paging) {
   const r = await get(id);
   owner(u, r);
   if (!open(r) || r.required_date < today())
     return { data: [], pagination: { ...paging, total: 0, pages: 0 } };
   return R.page(
-    "SELECT u.id,u.name,u.district,d.blood_group FROM users u JOIN donor_profiles d ON d.user_id=u.id WHERE u.is_active AND d.available AND lower(u.district)=lower($1) AND d.blood_group=ANY($2::text[]) AND (d.last_donation_date IS NULL OR d.last_donation_date<=CURRENT_DATE-$3::int) ORDER BY u.name",
-    [r.district, compatible[r.blood_group], env.gap],
+    // Anyone can register as a requester, so names stay hidden until an admin has verified the request.
+    "SELECT u.id,CASE WHEN $4::boolean THEN u.name END AS name,u.district,d.blood_group FROM users u JOIN donor_profiles d ON d.user_id=u.id WHERE u.is_active AND d.available AND lower(u.district)=lower($1) AND d.blood_group=ANY($2::text[]) AND (d.last_donation_date IS NULL OR d.last_donation_date<=CURRENT_DATE-$3::int) ORDER BY u.name,u.id",
+    [r.district, compatible[r.blood_group], env.gap, contactsVisible(u, r)],
     paging,
   );
 }
@@ -183,15 +213,16 @@ async function matchingRequests(u, f, paging) {
     compatible[g].includes(d.blood_group),
   );
   const p = [d.district, recipient, u.id];
-  let condition = "";
+  // A cancelled response is final, so the donor cannot answer that request again.
+  let condition = f.unanswered ? " AND s.id IS NULL" : " AND s.status IS DISTINCT FROM 'cancelled'";
   if (f.q) {
-    p.push("%" + f.q + "%");
-    condition = " AND r.hospital_name ILIKE $4";
+    p.push(R.contains(f.q));
+    condition += " AND r.hospital_name ILIKE $4";
   }
   return R.page(
-    "SELECT r.id,r.hospital_name,r.blood_group,r.district,r.required_date,r.status,r.urgency,r.bags,r.fulfilled_bags,s.id AS response_id,s.status AS response_status FROM blood_requests r LEFT JOIN donation_responses s ON s.request_id=r.id AND s.donor_id=$3 WHERE r.status IN ('pending','verified','in_progress') AND r.required_date>=CURRENT_DATE AND lower(r.district)=lower($1) AND r.blood_group=ANY($2::text[])" +
+    "SELECT r.id,r.hospital_name,r.blood_group,r.district,r.required_date,r.status,r.urgency,r.bags,r.fulfilled_bags,s.id AS response_id,s.status AS response_status FROM blood_requests r JOIN users o ON o.id=r.requester_id AND o.is_active LEFT JOIN donation_responses s ON s.request_id=r.id AND s.donor_id=$3 WHERE r.status IN ('pending','verified','in_progress') AND r.required_date>=CURRENT_DATE AND lower(r.district)=lower($1) AND r.blood_group=ANY($2::text[])" +
       condition +
-      " ORDER BY r.required_date,r.created_at DESC",
+      " ORDER BY r.required_date,r.created_at DESC,r.id",
     p,
     paging,
   );
@@ -214,6 +245,20 @@ async function checkDonor(db, donorId, r) {
   );
   return d;
 }
+// checkDonor has locked the donor, so two requests at once cannot both pass.
+async function checkAcceptances(db, donorId, responseId = null) {
+  // Changing the answer afterwards does not help: only responses left as first declined do not count.
+  const { n } = await R.one(
+    "SELECT count(*)::int n FROM donation_responses WHERE donor_id=$1 AND id IS DISTINCT FROM $2::uuid AND updated_at>now()-interval '24 hours' AND NOT (status IN ('pending','declined') AND updated_at=created_at)",
+    [donorId, responseId],
+    db,
+  );
+  fail(
+    n >= MAX_ACCEPTED_PER_DAY,
+    409,
+    "You have accepted " + n + " requests in the last 24 hours. Please see one through before accepting more.",
+  );
+}
 async function respond(u, id, v) {
   return transaction(async (db) => {
     const r = await get(id, db, true);
@@ -222,7 +267,9 @@ async function respond(u, id, v) {
       409,
       "Request is no longer accepting responses.",
     );
+    fail(!(await requesterActive(r, db)), 409, "Request is no longer accepting responses.");
     await checkDonor(db, u.id, r);
+    if (v.status === "accepted") await checkAcceptances(db, u.id);
     return R.one(
       "INSERT INTO donation_responses(request_id,donor_id,status) VALUES($1,$2,$3) RETURNING *",
       [id, u.id, v.status],
@@ -252,7 +299,12 @@ async function changeResponse(u, id, status) {
       409,
       "Response cannot be changed.",
     );
-    if (status === "accepted") await checkDonor(db, u.id, r);
+    fail(s.status === status, 409, "Your response is already " + status + ".");
+    if (status === "accepted") {
+      fail(!(await requesterActive(r, db)), 409, "Request is no longer accepting responses.");
+      await checkDonor(db, u.id, r);
+      await checkAcceptances(db, u.id, id);
+    }
     return R.one(
       "UPDATE donation_responses SET status=$2,updated_at=now() WHERE id=$1 RETURNING *",
       [id, status],
@@ -264,13 +316,13 @@ async function responses(u, id, paging) {
   const r = await get(id);
   owner(u, r);
   return R.page(
-    "SELECT s.*,u.name,CASE WHEN s.status='accepted' THEN u.phone END AS phone,d.blood_group FROM donation_responses s JOIN users u ON u.id=s.donor_id JOIN donor_profiles d ON d.user_id=u.id WHERE s.request_id=$1 ORDER BY s.created_at DESC",
-    [id],
+    "SELECT s.*,u.name,CASE WHEN s.status='accepted' AND $2::boolean THEN u.phone END AS phone,d.blood_group FROM donation_responses s JOIN users u ON u.id=s.donor_id JOIN donor_profiles d ON d.user_id=u.id WHERE s.request_id=$1 ORDER BY s.created_at DESC,s.id",
+    [id, contactsVisible(u, r) && open(r)],
     paging,
   );
 }
 async function confirm(u, id, v) {
-  return transaction(async (db) => {
+  const record = await transaction(async (db) => {
     const initial = await R.one(
       "SELECT * FROM donation_responses WHERE id=$1",
       [id],
@@ -289,9 +341,14 @@ async function confirm(u, id, v) {
       409,
       "Only an accepted response on an open request can be confirmed.",
     );
+    fail(
+      !contactsVisible(u, r),
+      409,
+      "An admin must verify this request before a donation can be confirmed.",
+    );
     const d = await R.donorById(s.donor_id, db, true);
     fail(
-      v.donation_date < r.created_at.toISOString().slice(0, 10),
+      v.donation_date < localDate(r.created_at),
       400,
       "Donation predates this request.",
     );
@@ -319,8 +376,10 @@ async function confirm(u, id, v) {
     );
     return record;
   });
+  await release(record.donor_id, eligibility(record.donation_date, env.gap).next_eligible_date);
+  return record;
 }
-async function verification(u, id, status, reason = "") {
+async function verification(u, id, status, reason = "", seen) {
   return transaction(async (db) => {
     const r = await get(id, db, true);
     fail(!open(r), 409, "Final requests cannot be verified or rejected.");
@@ -328,6 +387,11 @@ async function verification(u, id, status, reason = "") {
       r.verification_status === status,
       409,
       "This verification decision is already current.",
+    );
+    fail(
+      seen && seen !== r.updated_at.toISOString(),
+      409,
+      "This request has changed since you opened it. Please read it again before deciding.",
     );
     await db.query(
       "INSERT INTO request_verifications(request_id,admin_id,status,reason) VALUES($1,$2,$3,$4)",

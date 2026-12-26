@@ -12,6 +12,13 @@ const vercelHost =
 const origin =
   process.env.CLIENT_ORIGIN ||
   (vercelHost ? "https://" + vercelHost : "http://localhost:3000");
+// A Vercel deployment also answers on its own and its branch address.
+const origins = [
+  origin,
+  ...[process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+    .filter(Boolean)
+    .map((host) => "https://" + host),
+];
 const port = Number(process.env.PORT || 3000);
 const trustProxy = Number(process.env.TRUST_PROXY_HOPS || (process.env.VERCEL ? 1 : 0));
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error("Invalid PORT");
@@ -29,5 +36,6 @@ module.exports = {
   trustProxy,
   secret: process.env.JWT_SECRET,
   origin,
+  origins,
   production,
 };

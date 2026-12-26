@@ -1,17 +1,47 @@
 const { z } = require("zod");
-const { groups, today } = require("../utils/domain");
-const text = (max = 120) => z.string().trim().min(2).max(max),
-  phone = z
-    .string()
+const { groups, today, daysFromToday } = require("../utils/domain");
+const { districtName } = require("../utils/districts");
+const text = (max = 120) =>
+  z
+    .string("Fill in this field")
     .trim()
-    .regex(/^\+?[0-9][0-9 ()-]{7,19}$/, "Enter a valid phone number");
-const date = z.iso.date(),
-  past = date.refine((v) => v <= today(), "Date cannot be in the future"),
-  future = date.refine((v) => v >= today(), "Date cannot be in the past");
-const password = z
+    .min(2, "Enter at least 2 characters")
+    .max(max, "Use at most " + max + " characters");
+// Bangladeshi mobile and landline numbers, saved as plain digits: "+880 1712-345678" becomes "01712345678".
+const phone = z
   .string()
-  .min(10)
-  .max(72)
+  .max(40)
+  .transform((v) => v.replace(/[\s().-]/g, "").replace(/^(?:\+|00)?880?(?=[1-9])/, "0"))
+  .pipe(
+    z
+      .string()
+      .regex(
+        /^0(?:1[3-9]\d{8}|[2-9]\d{6,9})$/,
+        "Enter a Bangladeshi phone number, for example 01712345678",
+      ),
+  );
+const district = z
+  .string()
+  .trim()
+  .max(80)
+  .transform((v, ctx) => {
+    const name = districtName(v);
+    if (name) return name;
+    ctx.addIssue({ code: "custom", message: "Choose one of the 64 districts, for example Dhaka" });
+    return z.NEVER;
+  });
+// The outer limits catch mistyped years.
+const date = z.iso.date("Choose a date"),
+  past = date
+    .refine((v) => v <= today(), "Date cannot be in the future")
+    .refine((v) => v >= "1950-01-01", "Check the year"),
+  future = date
+    .refine((v) => v >= today(), "Date cannot be in the past")
+    .refine((v) => v <= daysFromToday(365), "Date must be within one year");
+const password = z
+  .string("Enter a password")
+  .min(10, "Use at least 10 characters")
+  .max(72, "Use at most 72 characters")
   .refine(
     (v) => Buffer.byteLength(v, "utf8") <= 72,
     "Password must be at most 72 UTF-8 bytes",
@@ -19,11 +49,11 @@ const password = z
 const base = {
   name: text(),
   email: z
-    .email()
-    .max(254)
+    .email("Enter a valid email address")
+    .max(254, "This email address is too long")
     .transform((v) => v.toLowerCase()),
   phone,
-  district: text(80),
+  district,
 };
 const register = z
   .object({
@@ -44,8 +74,8 @@ const register = z
   });
 const login = z
   .object({
-    email: z.email().transform((v) => v.toLowerCase()),
-    password: z.string().max(200),
+    email: z.email("Enter a valid email address").transform((v) => v.toLowerCase()),
+    password: z.string("Enter your password").max(200, "This password is too long"),
   })
   .strict();
 const profile = z
@@ -66,10 +96,10 @@ const request = z
   .object({
     patient_name: text(),
     blood_group: z.enum(groups),
-    bags: z.number().int().min(1).max(100),
+    bags: z.number().int("Use a whole number").min(1, "At least 1 bag").max(100, "At most 100 bags"),
     hospital_name: text(160),
     hospital_address: text(300),
-    district: text(80),
+    district,
     required_date: future,
     contact_phone: phone,
     description: z.string().trim().max(3000).default(""),
@@ -84,7 +114,7 @@ const camp = z
     name: text(160),
     description: z.string().trim().max(3000).default(""),
     venue: text(240),
-    district: text(80),
+    district,
     date: future,
     start_time: time,
     end_time: time,
@@ -98,7 +128,7 @@ const slot = z
   .object({
     start_time: time,
     end_time: time,
-    capacity: z.number().int().min(1).max(1000),
+    capacity: z.number().int("Use a whole number").min(1, "At least 1 place").max(1000, "At most 1000 places"),
   })
   .strict()
   .refine(
@@ -117,6 +147,8 @@ const confirmation = z.object({ donation_date: past }).strict(),
       (v) => !v.donated || (v.attended && !!v.donation_date),
       "Donation requires attendance and a donation date",
     );
+// updated_at of the version the admin was reading, so an edit in between is noticed.
+const decision = z.object({ seen: z.string().max(40).optional() }).strict();
 const response = z
     .object({ status: z.enum(["pending", "accepted", "declined"]) })
     .strict(),
@@ -132,8 +164,8 @@ function paging(q) {
 function filters(q) {
   return z
     .object({
-      q: z.string().max(120).optional(),
-      district: z.string().max(80).optional(),
+      q: z.string().trim().max(120).optional(),
+      district: z.string().trim().max(80).transform((v) => districtName(v) || v).optional(),
       blood_group: z.enum(groups).optional(),
       role: z.enum(["donor", "requester", "organizer", "admin"]).optional(),
       status: z
@@ -151,6 +183,7 @@ function filters(q) {
       date: date.optional(),
       mine: z.enum(["true", "false"]).optional(),
       urgency: z.enum(["normal", "urgent", "critical"]).optional(),
+      verification: z.enum(["pending", "verified", "rejected"]).optional(),
       scope: z.enum(["open", "overdue"]).optional(),
       active: z.enum(["true", "false"]).optional(),
       eligible: z.enum(["true", "false"]).optional(),
@@ -170,6 +203,7 @@ module.exports = {
   slot,
   confirmation,
   attendance,
+  decision,
   response,
   paging,
   filters,

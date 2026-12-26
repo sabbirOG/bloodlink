@@ -10,4 +10,4 @@
 | Camps | Camp/slots, capacity-safe booking, cancellation, attendance and actual donation | Ownership/overlap/capacity/concurrent booking/attendance/history tests |
 | Admin/reports | Users/status, verify/reject/history, donors/donations/camps and SQL reports | Activation and report aggregate consistency tests |
 
-All seven modules use PostgreSQL persistence and real frontend APIs. Browser testing covers the requester confirmation and resulting donor history/eligibility, rather than claiming an exhaustive browser test suite. Calendar-day booking cutoffs, memory-only sessions and protected post-registration donor dates are documented in README. Actual clinical screening/crossmatching remains outside this coordination application.
+All seven modules use PostgreSQL persistence and real frontend APIs. Browser testing covers the requester confirmation and resulting donor history/eligibility, rather than claiming an exhaustive browser test suite. HttpOnly cookie sessions and protected post-registration donor dates are documented in README. Actual clinical screening/crossmatching remains outside this coordination application.

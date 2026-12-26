@@ -1,15 +1,59 @@
-/* Donation camp at the bottom of the homepage. camp-scene.js draws the people and turns day to night. */
-.camp-live { padding-top: clamp(48px, 6vw, 84px); background: #fffdfb; }
-.camp-live .story-heading { margin-bottom: clamp(24px, 3vw, 40px); }
-.camp-scene { position: relative; height: clamp(430px, 46vw, 680px); overflow: hidden; background: #8fc8ee; }
-.camp-scene .sky { position: absolute; inset: 0; background: linear-gradient(#3f8fd2, #8fc8ee 45%, #d3ecf8 75%); }
-.camp-scene .dusk { opacity: 0; background: linear-gradient(#5b3f7d, #c65b6e 22%, #f58a4b 48%, #ffc67d 72%); }
-.camp-scene .night { opacity: 0; background: linear-gradient(#0a1120, #1a2747 75%); }
-/* Fills the box like object-fit: cover and stays on the ground, so every layer lines up. */
-.camp-stage { position: absolute; bottom: 0; left: 50%; width: max(122%, 1080px); aspect-ratio: 1690 / 1190; transform: translateX(-50%); }
-.camp-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
-.camp-stage :is(.night-campus, .lights-a, .lights-b) { opacity: 0; }
-.camp-stage canvas { top: auto; bottom: 0; height: calc(480 / 1190 * 100%); }
-.camp-scene-toggle { position: absolute; right: 14px; top: 14px; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 20px; background: #fffdfbe0; color: #4b2a30; font: 600 12px/1.4 var(--sans); cursor: pointer; }
-.camp-scene-toggle[hidden] { display: none; }
-.camp-scene-toggle:focus-visible { outline: 2px solid #c91d32; outline-offset: 3px; }
+/* Hand-drawn donation camp at the bottom of the homepage. The drawing is in index.html. */
+/* The heading shares the drawing's background, so the four steps lead straight into it. */
+.camp-live { padding-top: clamp(48px, 6vw, 80px); background: #fff0f0; }
+.camp-heading-live { padding: 0 20px clamp(20px, 2.4vw, 34px); text-align: center; }
+.camp-heading-live .story-kicker { margin: 0 0 12px; font-size: 10px; font-weight: 600; letter-spacing: .14em; }
+.camp-heading-live h2 { margin: 0; font: 900 clamp(28px, 2.8vw, 40px)/1.15 Montserrat, Arial, sans-serif; color: #c91d32; }
+.camp-heading-live .handwritten { margin-left: 8px; font: 600 1.35em/1 Caveat, "Segoe Print", cursive; color: #262524; }
+.camp-steps { display: flex; justify-content: center; width: min(100%, 700px); margin: clamp(22px, 2.6vw, 34px) auto 0; padding: 0; list-style: none; }
+.camp-steps li { position: relative; flex: 1; font: 600 clamp(20px, 1.8vw, 25px)/1.2 Caveat, "Segoe Print", cursive; white-space: nowrap; }
+.camp-steps svg { position: relative; display: block; width: clamp(54px, 5vw, 68px); margin: 0 auto 8px; padding: 10px; border: 2.4px solid #262524; border-radius: 50%; background: #fffdfb; }
+/* A dashed path joins each step to the next. */
+.camp-steps li + li::before { content: ""; position: absolute; top: clamp(27px, 2.5vw, 34px); right: calc(50% + clamp(34px, 3.2vw, 44px)); width: calc(100% - clamp(68px, 6.4vw, 88px)); border-top: 2.4px dashed #c91d32; }
+/* The box crops the sides on smaller screens, so the tent always fits. */
+.camp-scene { aspect-ratio: 2060 / 670; overflow: hidden; background: #fff0f0; }
+.camp-scene svg { display: block; width: 100%; height: 100%; }
+.camp-scene .campus { opacity: .7; }
+.camp-scene text { font-family: "DM Sans", Manrope, Arial, sans-serif; font-weight: 800; }
+.camp-scene .board { font-size: 35px; }
+.camp-scene .cloth { font-size: 16px; }
+.camp-scene .poster { font-size: 9.5px; }
+.camp-scene .group { font-size: 42px; }
+.camp-scene .sign { font-size: 84px; }
+.camp-scene .lamp.red { fill: #f3a9b2; } .camp-scene .lamp.blue { fill: #c4d3e4; }
+.camp-scene .level { transform: translateY(80px); }
+.camp-scene .flow { stroke-dasharray: 14 100; }
+@media (max-width: 1080px) { .camp-scene { aspect-ratio: 1480 / 670; } }
+@media (max-width: 760px) { .camp-scene { aspect-ratio: 890 / 670; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .camp-scene :is(.beat, .ball, .spark, .nod, .donor-head) { transform-box: fill-box; transform-origin: center; }
+  .camp-scene .level { animation: camp-fill 40s linear infinite; }
+  .camp-scene .wave { animation: camp-wave 3.6s linear infinite; }
+  .camp-scene .flow { animation: camp-flow 1.6s linear infinite; }
+  .camp-scene .beat { animation: camp-beat 2.6s ease-in-out infinite; }
+  .camp-scene .ball { animation: camp-squeeze 2.6s ease-in-out infinite; }
+  .camp-scene .donor-head { animation: camp-nod 5s ease-in-out infinite; }
+  .camp-scene .nod { animation: camp-nod 6s ease-in-out infinite; }
+  .camp-scene g:nth-of-type(even) > g > .nod { animation-delay: -2.6s; }
+  .camp-scene .nurse-head { transform-origin: 316px 144px; animation: camp-tilt 7s ease-in-out infinite; }
+  .camp-scene .bag { transform-origin: 491px 88px; animation: camp-sway 6s ease-in-out infinite; }
+  .camp-scene .spark { animation: camp-float 4.4s ease-in-out infinite; }
+  .camp-scene .spark.late { animation-delay: -2.2s; }
+  .camp-scene .write { animation: camp-write 1.1s ease-in-out infinite; }
+  .camp-scene .sip { transform-origin: 22px -190px; animation: camp-sip 7s ease-in-out infinite; }
+  .camp-scene .scallop { animation: camp-breeze 3.4s ease-in-out infinite; }
+  .camp-scene .scallop:nth-of-type(3n) { animation-delay: -1.1s; } .camp-scene .scallop:nth-of-type(3n + 1) { animation-delay: -2.2s; }
+}
+@keyframes camp-fill { 0% { transform: translateY(214px); } 88%, 96% { transform: none; } 100% { transform: translateY(214px); } }
+@keyframes camp-wave { to { transform: translateX(-64px); } }
+@keyframes camp-flow { from { stroke-dashoffset: 14; } to { stroke-dashoffset: -100; } }
+@keyframes camp-beat { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.14); } 22% { transform: scale(1.01); } 30% { transform: scale(1.08); } }
+@keyframes camp-squeeze { 0%, 45%, 100% { transform: scale(1); } 18% { transform: scale(1.06, .86); } }
+@keyframes camp-nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-3deg); } }
+@keyframes camp-tilt { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(-6deg); } }
+@keyframes camp-sway { 0%, 100% { transform: rotate(-.7deg); } 50% { transform: rotate(.7deg); } }
+@keyframes camp-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-9px) rotate(6deg); } }
+@keyframes camp-write { 0%, 100% { transform: none; } 50% { transform: translate(5px, 2px); } }
+@keyframes camp-sip { 0%, 55%, 100% { transform: none; } 70%, 85% { transform: translate(-14px, -8px) rotate(-12deg); } }
+@keyframes camp-breeze { 0%, 100% { transform: none; } 50% { transform: scaleY(1.12); } }

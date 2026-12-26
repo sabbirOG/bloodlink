@@ -78,7 +78,7 @@ Admin credentials come only from environment variables; an existing account is n
 
 ### Deploy to Vercel
 
-vercel.json serves client/ as static pages and runs the Express API from api/index.js. Connect a PostgreSQL database such as Neon and set JWT_SECRET for Production. Each deployment applies new migrations before it goes live. Then create the first admin from your own computer with DATABASE_URL, ADMIN_EMAIL and ADMIN_PASSWORD set for that database:
+vercel.json serves client/ as static pages and runs the Express API from api/index.js. Connect a PostgreSQL database such as Neon and set JWT_SECRET for Production. Each deployment applies new migrations before it goes live. Then create the first admin from your own computer with DATABASE_URL (the direct address, not the pooled one), ADMIN_EMAIL and ADMIN_PASSWORD set for that database:
 
     node server/database/seeds/admin.js
 
@@ -137,9 +137,12 @@ See docs/DATABASE_DESIGN.md, docs/API_DOCUMENTATION.md and docs/PROJECT_ARCHITEC
 - A pending request can be deleted only before any response or verification history. Once responses exist, edit is blocked and the requester should close it and create a corrected request. History is retained. Editing an otherwise editable verified request resets current verification to pending and retains previous verification events.
 - Donor last-donation dates and blood groups cannot be arbitrarily edited through the profile API. Initial self-reported dates are accepted at registration; later dates come from confirmations. Production medical record correction requires an audited process.
 - Request status, verification status, response status and availability are distinct. Final requests cannot accept responses or confirmations. Past required dates are excluded from new matching/acceptance.
-- All calendar dates and eligibility boundaries use UTC; camp hours are displayed exactly as entered, as local event scheduling information. Bookings are accepted through the camp calendar date. This is date-level scheduling, not an hour-level cutoff system.
+- "Today", eligibility and camp times follow the calendar in Bangladesh (Asia/Dhaka) on the server, in the database and in the browser. Set APP_TIME_ZONE to use another zone. A time slot can be booked until it ends.
+- Districts are saved under one of the 64 official names. Older spellings such as Chittagong or Comilla are converted, so donors and requests in the same place always match. Phone numbers must be Bangladeshi and are saved as plain digits.
+- A new request shows requesters no donor names or phone numbers, and no donation can be confirmed on it, until an admin has verified it. A donor can accept at most five requests in 24 hours. An account can hold at most 50 open requests or 20 upcoming camps.
+- After a confirmed donation the donor's other open responses, and bookings inside the waiting period, are cancelled. Deactivating an account does the same for a donor and hides a requester's requests and an organizer's camps.
 - Inactive users cannot log in or use existing tokens. Reactivating does not restore old tokens.
-- Patient names and notes are visible to the request owner and admins. Donors see contact numbers after accepting an open request. Request owners can see phone numbers on accepted responses.
+- Patient names and notes are visible to the request owner and admins. Donors see contact numbers after accepting an open request. Request owners can see phone numbers on accepted responses while a verified request is open.
 - For production, set NODE_ENV=production, a unique JWT_SECRET and the exact HTTPS CLIENT_ORIGIN. The app defaults to the loopback interface. Set HOST to the appropriate private interface for your proxy or hosting environment. Set TRUST_PROXY_HOPS only when the network path and trusted proxy count are known. Run migrations before serving traffic. Use a separate production database with TLS, backups and monitoring.
 - Primary matching is preliminary **red-cell** compatibility, not plasma/platelet matching or a clinical decision. The supplied prompt contained an inconsistent AB− row; implementation correctly uses A−, B−, AB− and O−, excluding O+.
 
@@ -151,7 +154,7 @@ See docs/DATABASE_DESIGN.md, docs/API_DOCUMENTATION.md and docs/PROJECT_ARCHITEC
 - JWT_SECRET error: run setup-env or use a random secret of at least 32 characters.
 - Permission denied for schema public: create databases owned by blood_app, or grant that role appropriate schema rights in those dedicated databases.
 - The browser sign-in origin must match CLIENT_ORIGIN exactly. The local default is http://localhost:3000.
-- No matches: check district spelling, donor account status, blood group, availability, donation date and open request date/status.
+- No matches: check district, donor account status, blood group, availability, donation date and open request date/status.
 - Port already in use: change PORT and CLIENT_ORIGIN together.
 - Seed already exists: this is deliberate; use existing demo records or create a new dedicated development database. Do not delete valuable records to reseed.
 

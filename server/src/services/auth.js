@@ -71,18 +71,23 @@ async function profile(user, v) {
   );
 }
 async function password(user, v) {
-  return transaction(async (db) => {
-    const u = await R.userById(user.id, db, true);
-    fail(
-      !(await bcrypt.compare(v.current_password, u.password_hash)),
-      400,
-      "Current password is incorrect.",
-    );
-    await db.query(
-      "UPDATE users SET password_hash=$2,token_version=token_version+1,updated_at=now() WHERE id=$1",
-      [u.id, await bcrypt.hash(v.new_password, 12)],
-    );
-    return { message: "Password changed. Please log in again." };
-  });
+  // Hashing is slow on purpose, so it must not hold a database connection or a row lock.
+  const u = await R.userById(user.id);
+  fail(
+    !(await bcrypt.compare(v.current_password, u.password_hash)),
+    400,
+    "Current password is incorrect.",
+  );
+  fail(
+    v.current_password === v.new_password,
+    400,
+    "Choose a password that is different from the current one.",
+  );
+  const changed = await R.one(
+    "UPDATE users SET password_hash=$2,token_version=token_version+1,updated_at=now() WHERE id=$1 AND password_hash=$3 RETURNING id",
+    [u.id, await bcrypt.hash(v.new_password, 12), u.password_hash],
+  );
+  fail(!changed, 409, "Your password was changed at the same moment. Please log in again.");
+  return { message: "Password changed. Please log in again." };
 }
 module.exports = { register, login, logout, me, profile, password };
